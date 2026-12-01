@@ -1,6 +1,31 @@
 'use strict';
 
-/* MatildaTracks — статическая версия. Данные автоматически читаются из соседних папок через локальный Python-сервер. */
+/* MatildaTracks — статический сайт для GitHub Pages и локального запуска.
+   Все ресурсы разрешаются относительно папки, в которой лежит index.html. */
+
+const PROJECT_SCRIPT_URL = document.currentScript?.src || document.baseURI || window.location.href;
+const PROJECT_BASE_URL = new URL('./', PROJECT_SCRIPT_URL);
+
+function projectUrl(relativePath) {
+  const normalized = String(relativePath ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
+  const encoded = normalized.split('/').filter(Boolean).map((part) => encodeURIComponent(part)).join('/');
+  return new URL(encoded, PROJECT_BASE_URL).href;
+}
+
+async function fetchProjectText(candidates, label) {
+  const attempts = [];
+  for (const relativePath of candidates) {
+    const url = projectUrl(relativePath);
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (response.ok) return { text: await response.text(), path: relativePath };
+      attempts.push(`${relativePath}: HTTP ${response.status}`);
+    } catch (error) {
+      attempts.push(`${relativePath}: ${error.message || 'ошибка сети'}`);
+    }
+  }
+  throw new Error(`${label} не найден. Проверены: ${attempts.join('; ')}`);
+}
 
 const STORAGE = {
   ratings: 'matildaTracksRatingsV2',
@@ -8,23 +33,6 @@ const STORAGE = {
   volume: 'matildaTracksVolumeV1',
   pinkIntroDismissed: 'matildaTracksPinkIntroDismissedV1'
 };
-
-const DEMO_TRACKS = [
-  { id: '1', title: 'Demo Artist - Night Drive', pfp: '1.webp', text: '1.txt', plays: 32000, audio: './audio/1.mp3' },
-  { id: '2', title: 'Sample Duo - Pink Sky', pfp: '2.webp', text: '2.txt', plays: 1210000, audio: './audio/2.mp3' },
-  { id: '3', title: 'Another Artist - Empty Fields', pfp: '', text: '', plays: 850, audio: './audio/3.mp3' }
-];
-
-const DEMO_CATEGORIES = [
-  { id: 'albums', name: 'Альбомы', pfp: '', description: 'Полные альбомы и авторские релизы' },
-  { id: 'compilations', name: 'Сборники', pfp: '', description: 'Треки, собранные в одну подборку' }
-];
-
-const DEMO_PLAYLISTS = [
-  { id: 'playlist_1', name: 'Example Playlist', pfp: '', tracks: ['1', '2', '3'], random: 0, category: 'albums' },
-  { id: 'playlist_2', name: 'Pink Selection', pfp: '', tracks: ['2', '1'], random: 1, category: 'compilations' },
-  { id: 'playlist_3', name: 'Night Drive Repeat', pfp: '', tracks: ['1', '3'], random: 2, category: 'compilations' }
-];
 
 function safeRead(key, fallback) {
   try {
@@ -45,11 +53,11 @@ function safeWrite(key, value) {
 }
 
 const state = {
-  // Каталог читается напрямую из соседних data/tracks.txt и playlists/playlists.json.
-  // localStorage используется только для оценок, локальных прослушиваний и настроек.
-  tracks: DEMO_TRACKS,
-  playlists: DEMO_PLAYLISTS.map((playlist) => ({ ...playlist, tracks: expandTrackIds(playlist.tracks) })),
-  categories: DEMO_CATEGORIES,
+  // Каталог загружается из статических файлов рядом с index.html.
+  // На GitHub Pages и локальном HTTP-сервере используются одинаковые относительные пути.
+  tracks: [],
+  playlists: [],
+  categories: [],
   currentCategoryId: null,
   pendingPinkCriterion: null,
   texts: {},
@@ -227,14 +235,13 @@ function splitArtistTitle(fullTitle) {
 function resolveAssetUrl(folder, value) {
   const raw = String(value ?? '').trim();
   if (!raw) return '';
-  // Allow an absolute URL, or a filename / folder-prefixed path from tracks.txt.
-  if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+  if (/^(https?:|data:|blob:)/i.test(raw) || raw.startsWith('//')) return raw;
+
   let normalized = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/^\/+/, '');
-  const folderPrefix = `${folder.toLowerCase()}/`;
-  if (normalized.toLowerCase().startsWith(folderPrefix)) normalized = normalized.slice(folder.length + 1);
-  const segments = normalized.split('/').filter((part) => part && part !== '.');
-  if (!segments.length || segments.includes('..')) return '';
-  return `./${folder}/${segments.map((part) => encodeURIComponent(part)).join('/')}`;
+  if (!normalized || normalized.split('/').includes('..')) return '';
+  const knownRoot = /^(audio|pfps|texts|playlists|data)\//i;
+  if (!knownRoot.test(normalized)) normalized = `${folder}/${normalized}`;
+  return projectUrl(normalized);
 }
 
 function setCover(container, url, sizeClass) {
@@ -350,7 +357,7 @@ function renderPlaylists() {
   elements.evaluateHeading.textContent = 'Выбери категорию';
   elements.evaluateDescription.textContent = 'Сначала выбери раздел, затем открой нужный плейлист.';
   elements.playlistCount.textContent = `${state.categories.length} ${pluralize(state.categories.length, 'категория', 'категории', 'категорий')}`;
-  elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoaded ? 'Каталог загружен из папки MatildaTracks' : (state.dataLoadMessage || 'Демонстрационные данные')}`;
+  elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoadMessage || (state.dataLoaded ? 'Каталог загружен' : 'Каталог ещё не загружен')}`;
   renderCategoryCards();
 }
 
@@ -507,8 +514,8 @@ function renderHome() {
   if (elements.homeRatedTotal) elements.homeRatedTotal.textContent = String(rated.length);
   if (elements.homePinkTotal) elements.homePinkTotal.textContent = String(pink.length);
   if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoaded
-    ? 'Каталог автоматически загружен из папки проекта'
-    : (state.dataLoadMessage || 'Демонстрационные данные');
+    ? state.dataLoadMessage
+    : (state.dataLoadMessage || 'Каталог ещё не загружен');
 }
 
 function makeCoverNode(track, className = 'stats-track-cover') {
@@ -848,6 +855,8 @@ function startPlaylistRating(randomOverride = null) {
   if (!state.currentPlaylist) return;
   const randomMode = Number(state.currentPlaylist.random);
   if (randomMode === 2 && randomOverride === null) {
+    const randomCheckbox = $('orderRandomCheckbox');
+    if (randomCheckbox) randomCheckbox.checked = false;
     elements.orderChoiceModal.hidden = false;
     return;
   }
@@ -1227,7 +1236,7 @@ function parseTracksFile(text, audioPaths) {
       pfp: resolveAssetUrl('pfps', pfp),
       text: lyricFile,
       plays: Math.max(0, Number(plays) || 0),
-      audio: audioPaths[String(id)] || `./audio/${id}.mp3`
+      audio: audioPaths[String(id)] || projectUrl(`audio/${id}.mp3`)
     });
   });
   return tracks;
@@ -1281,67 +1290,42 @@ function parsePlaylistsFile(text) {
 }
 
 async function loadProjectFromSiblingFiles() {
-  // file:// cannot fetch sibling text/JSON files in Chromium due to browser security.
-  // start_matildatracks.bat serves this same folder on localhost without Node.js.
+  // A direct file:// page cannot fetch neighbouring TXT/JSON files in Chromium.
+  // GitHub Pages serves the same files over HTTPS, so the exact same loader works there.
   if (location.protocol === 'file:') {
-    state.dataLoaded = false;
-    state.dataLoadMessage = 'Для загрузки твоей коллекции нужен локальный запуск.';
+    state.dataLoadMessage = 'Открой сайт через локальный сервер или GitHub Pages. При file:// браузер блокирует чтение каталога.';
     if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoadMessage;
     if (elements.dataStatus) elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoadMessage}`;
-
-    // Browsers block fetch() from file:// pages. Do not silently show demo data:
-    // explain the correct one-click launcher instead.
-    const notice = document.createElement('div');
-    notice.className = 'local-launch-overlay';
-    notice.innerHTML = `
-      <section class="local-launch-card" role="dialog" aria-modal="true" aria-labelledby="localLaunchTitle">
-        <div class="local-launch-icon" aria-hidden="true">♫</div>
-        <p class="eyebrow">MATILDATRACKS</p>
-        <h2 id="localLaunchTitle">Запусти проект правильно</h2>
-        <p>Ты открыл <strong>index.html</strong> напрямую. В таком режиме браузер блокирует чтение соседних файлов, поэтому треки, обложки и плейлисты не загружаются.</p>
-        <div class="local-launch-steps">
-          <span><b>1</b> Закрой эту вкладку.</span>
-          <span><b>2</b> В папке MatildaTracks запусти <code>start_matildatracks.bat</code>.</span>
-          <span><b>3</b> Сайт сам откроется с твоей коллекцией.</span>
-        </div>
-        <p class="local-launch-note">Node.js не нужен. Если Python не установлен, BAT-файл использует встроенный Windows PowerShell.</p>
-      </section>`;
-    document.body.append(notice);
+    renderHome();
+    renderPlaylists();
     return false;
   }
 
+  state.dataLoadMessage = 'Загружаю каталог…';
+  if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoadMessage;
+  if (elements.dataStatus) elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoadMessage}`;
+
   try {
-    const fetchFirstAvailable = async (candidates, label) => {
-      const errors = [];
-      for (const path of candidates) {
-        try {
-          const response = await fetch(path, { cache: 'no-store' });
-          if (response.ok) return response;
-          errors.push(`${path}: HTTP ${response.status}`);
-        } catch (error) {
-          errors.push(`${path}: ${error.message}`);
-        }
-      }
-      throw new Error(`Не удалось найти ${label}. Проверены: ${errors.join('; ')}`);
-    };
-    const [tracksResponse, playlistsResponse] = await Promise.all([
-      fetchFirstAvailable(['./data/tracks.txt', './tracks.txt'], 'tracks.txt'),
-      fetchFirstAvailable(['./playlists/playlists.json', './playlists.json'], 'playlists.json')
+    // data/ and playlists/ are the recommended paths. Root-level alternatives
+    // are supported for older repositories and simple GitHub Pages layouts.
+    const [tracksResult, playlistsResult] = await Promise.all([
+      fetchProjectText(['data/tracks.txt', 'tracks.txt'], 'Файл tracks.txt'),
+      fetchProjectText(['playlists/playlists.json', 'playlists.json'], 'Файл playlists.json')
     ]);
 
-    const [tracksSource, playlistsSource] = await Promise.all([
-      tracksResponse.text(),
-      playlistsResponse.text()
-    ]);
-    const tracks = parseTracksFile(tracksSource, {});
-    const parsedPlaylists = parsePlaylistsFile(playlistsSource);
-    if (!tracks.length) throw new Error('В data/tracks.txt не найдено ни одного трека.');
+    const tracks = parseTracksFile(tracksResult.text, {});
+    const parsedPlaylists = parsePlaylistsFile(playlistsResult.text);
+    if (!tracks.length) throw new Error(`В ${tracksResult.path} не найдено ни одного трека. Проверь формат строк: ID | Artist - Name | pfp | text | plays.`);
 
-    const knownIds = new Set(tracks.map((track) => track.id));
+    const ids = tracks.map((track) => track.id);
+    const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+    if (duplicates.length) throw new Error(`В каталоге повторяются ID треков: ${[...new Set(duplicates)].join(', ')}.`);
+
+    const knownIds = new Set(ids);
     const missingIds = parsedPlaylists.playlists.flatMap((playlist) => playlist.tracks).filter((id) => !knownIds.has(id));
     if (missingIds.length) {
       const unique = [...new Set(missingIds)];
-      throw new Error(`В плейлистах есть ID, которых нет в data/tracks.txt: ${unique.join(', ')}.`);
+      throw new Error(`В плейлистах есть ID, которых нет в ${tracksResult.path}: ${unique.join(', ')}.`);
     }
 
     state.tracks = tracks;
@@ -1349,16 +1333,23 @@ async function loadProjectFromSiblingFiles() {
     state.categories = parsedPlaylists.categories;
     state.texts = {};
     state.dataLoaded = true;
-    state.dataLoadMessage = 'Каталог загружен из папки MatildaTracks';
+    state.dataLoadMessage = `Каталог загружен · ${tracks.length} треков · ${parsedPlaylists.playlists.length} плейлистов`;
     renderHome();
     renderPlaylists();
     return true;
   } catch (error) {
+    // Never leave demo/sample content visible when published files are missing.
+    state.tracks = [];
+    state.playlists = [];
+    state.categories = [];
     state.dataLoaded = false;
     state.dataLoadMessage = `Не удалось загрузить каталог: ${error.message}`;
     if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoadMessage;
     if (elements.dataStatus) elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoadMessage}`;
-    showError(`${state.dataLoadMessage} Проверь расположение файлов и запусти start_matildatracks.bat.`);
+    renderHome();
+    renderPlaylists();
+    const hostingHint = ' Для GitHub Pages проверь, что index.html, style.css, script.js и папки data/, playlists/, audio/, pfps/, texts/ находятся внутри опубликованной папки (root или docs), а регистр имён совпадает.';
+    showError(`${state.dataLoadMessage}.${hostingHint}`);
     return false;
   }
 }
@@ -1371,7 +1362,7 @@ async function loadTrackText(track) {
   const cleanName = fileName.replace(/\\/g, '/').replace(/^\/?texts\//i, '').replace(/^\/+/, '');
   if (!cleanName || cleanName.split('/').includes('..')) return '';
   try {
-    const response = await fetch(`./texts/${cleanName.split('/').map(encodeURIComponent).join('/')}`, { cache: 'no-store' });
+    const response = await fetch(projectUrl(`texts/${cleanName.split('/').join('/')}`), { cache: 'no-store' });
     if (!response.ok) return '';
     const text = await response.text();
     state.texts[fileName] = text;
@@ -1484,11 +1475,13 @@ function init() {
   $('homeStatsButton').addEventListener('click', goStats);
   $('homeRulesButton').addEventListener('click', goRules);
 
-  elements.startPlaylistRating.addEventListener('click', startPlaylistRating);
+  elements.startPlaylistRating.addEventListener('click', () => startPlaylistRating());
   elements.nextTrackButton.addEventListener('click', navigateQueue);
-  elements.resultsRetakeButton.addEventListener('click', startPlaylistRating);
-  $('orderSequentialButton').addEventListener('click', () => startPlaylistRating(0));
-  $('orderRandomButton').addEventListener('click', () => startPlaylistRating(1));
+  elements.resultsRetakeButton.addEventListener('click', () => startPlaylistRating());
+  $('orderStartButton').addEventListener('click', () => {
+    const random = $('orderRandomCheckbox').checked ? 1 : 0;
+    startPlaylistRating(random);
+  });
   $('orderCancelButton').addEventListener('click', () => { elements.orderChoiceModal.hidden = true; });
   $('pinkIntroContinue').addEventListener('click', () => closePinkIntro(true));
   $('pinkIntroModal').addEventListener('click', (event) => { if (event.target === elements.pinkIntroModal) closePinkIntro(false); });
@@ -1513,6 +1506,7 @@ function init() {
   });
 
   initPlayer();
+  state.dataLoadMessage = 'Загружаю каталог…';
   renderHome();
   showView('home');
   loadProjectFromSiblingFiles();
