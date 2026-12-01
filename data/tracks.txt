@@ -1,0 +1,46 @@
+# ID | Artist - Name | pfp filename | text filename | initial plays
+
+1 | cardinparis - уничтожь меня | destroyme.png | 1.txt | 88100
+2 | cardinparis - slime season | slimeseason.png | 2.txt | 229000
+3 | cardinparis - я ебанутый | imcrazy.png | 3.txt | 177000
+4 | cardinparis - целуй меня | kissu.png | 4.txt | 4010000
+5 | cardinparis, elyaplugg - нет мата | nomat.png | 5.txt | 548000
+6 | cardinparis, angelgrind - зеленый monster | nomat.png | 6.txt | 89300
+7 | cardinparis - я твой Шайни | nomat.png | 7.txt | 63600
+8 | cardinparis - половина таблетки | halfapill.png | 8.txt | 193000
+9 | cardinparis - emo star | emostar.png | 9.txt | 202000
+10 | cardinparis - буду твоим псом | urdog.png | 10.txt | 122000
+11 | cardinparis - подрочи ногами | feet.png | 11.txt | 219000
+12 | cardinparis - горячо | dirtyroom.png | 12.txt | 208000
+13 | cardinparis - завис на теле | dirtyroom.png | 13.txt | 191000
+14 | cardinparis, slohku - не буду обьяснять | dirtyroom.png | 14.txt | 70700
+15 | cardinparis - конченый ублюдок | dirtyroom.png | 15.txt | 113000
+16 | cardinparis - мертвое тело | deadbody.png | 16.txt | 128000
+17 | cardinparis - я не в порядке | deadbody.png | 17.txt | 184000
+18 | cardinparis - выпей мою кровь (bonus) | deadbody.png | 18.txt | 78000
+19 | cardinparis - на мне сидит пизда | pussysit.png | 19.txt | 156000
+20 | cardinparis - аутизм | autism.png | 20.txt | 374000
+21 | cardinparis, maiiki - я жив | autism.png | 21.txt | 327000
+22 | cardinparis - сергей | autism.png | 22.txt | 253000
+23 | cardinparis, vitman the prince - холодно | autism.png | 23.txt | 158000
+24 | cardinparis, slohku - порно | autism.png | 24.txt | 218000
+25 | cardinparis - папа | autism.png | 25.txt | 553000
+26 | cardinparis - боль алкоголь | autism.png | 26.txt | 195000
+27 | cardinparis, elyaplugg - ты сигареты | autism.png | 27.txt | 174000
+28 | cardinparis - любовь | autism.png | 28.txt | 135000
+29 | cardinparis - курю с тобой сегодня | autism.png | 29.txt | 84600
+30 | cardinparis - тупой | stupidiphone.png | 30.txt | 197000
+31 | cardinparis - 13 iphone | stupidiphone.png | 31.txt | 177000
+32 | cardinparis - русский (rockstar remix) | rusrockstar.png | 32.txt | 76700
+33 | cardinparis - ihatelove | lovefetish.png | 33.txt | 40600
+34 | cardinparis - моя телка шлюха | lovefetish.png | 34.txt | 62200
+35 | cardinparis, lov66 - красивое | lovefetish.png | 35.txt | 153000
+36 | cardinparis - не общаюсь | lovefetish.png | 36.txt | 61900
+37 | cardinparis - отсоси жопой | lovefetish.png | 37.txt | 42400
+38 | cardinparis - каждое утро | lovefetish.png | 38.txt | 31700
+39 | cardinparis - флекшу | lovefetish.png | 39.txt | 40700
+40 | cardinparis - armani | lovefetish.png | 40.txt | 60500
+41 | cardinparis - в ее глазах | lovefetish.png | 41.txt | 36000
+42 | cardinparis - устал | lovefetish.png | 42.txt | 30200
+43 | cardinparis - панк рок | lovefetish.png | 43.txt | 29100
+44 | cardinparis, madk1d - последний трек | lovefetish.png | 44.txt | 62500

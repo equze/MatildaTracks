@@ -1,0 +1,13 @@
+{
+  "devices": {
+    "device_example_123456789": {
+      "1": {
+        "beat": 10.4,
+        "lyrics": 12.5,
+        "flow": 9.8,
+        "vibe": 11.2,
+        "updatedAt": "2026-11-28T12:00:00.000Z"
+      }
+    }
+  }
+}

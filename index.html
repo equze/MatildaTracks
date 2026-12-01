@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101014">
+  <meta name="description" content="MatildaTracks — личная система музыкальных оценок">
+  <title>MatildaTracks</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <div class="app-background" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#" id="brandHome" aria-label="MatildaTracks — главная">
+      <span>Matilda<span class="brand-accent">Tracks</span></span>
+    </a>
+    <div class="topbar-actions">
+      <nav class="top-nav" aria-label="Основная навигация">
+        <button class="top-nav-button is-current" id="navHome" type="button">Главная</button>
+        <button class="top-nav-button" id="navEvaluate" type="button">Оценивать</button>
+        <button class="top-nav-button" id="navPink" type="button">Pink Tracks</button>
+        <button class="top-nav-button" id="navStats" type="button">Статистика</button>
+        <button class="top-nav-button" id="navRules" type="button">Правила</button>
+      </nav>
+      <a class="telegram-link" href="https://t.me/FatMatilda" target="_blank" rel="noopener noreferrer">@FatMatilda</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="homeView" class="view">
+      <div class="dashboard-hero">
+        <div class="dashboard-hero-copy">
+          <p class="eyebrow">ОБЗОР КОЛЛЕКЦИИ</p>
+          <h1>Matilda<br><span>Tracks</span></h1>
+          <p class="dashboard-intro">Здесь собраны плейлисты, оценки треков и общая статистика. Выбери нужный раздел, чтобы начать.</p>
+          <div class="hero-inline-meta"><span class="hero-live-dot"></span><span id="homeDataStatus">Демонстрационная коллекция</span></div>
+        </div>
+        <div class="dashboard-hero-art" aria-hidden="true">
+          <div class="hero-disc"><div class="hero-disc-center"></div></div>
+          <div class="hero-disc-glow"></div>
+          <span class="hero-note note-one">♪</span><span class="hero-note note-two">♫</span>
+        </div>
+      </div>
+
+      <div class="home-section-title">
+        <div><p class="eyebrow">НАВИГАЦИЯ</p><h2>Что будем делать?</h2></div>
+        <span class="muted small">Выбери раздел</span>
+      </div>
+      <div class="home-action-grid">
+        <button id="homeEvaluateButton" class="home-action-card action-evaluate" type="button">
+          <span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18c0 1.1-1.34 2-3 2s-3-.9-3-2 1.34-2 3-2 3 .9 3 2Zm12-2c0 1.1-1.34 2-3 2s-3-.9-3-2 1.34-2 3-2 3 .9 3 2ZM9 8l12-2"/></svg></span>
+          <span class="action-card-copy"><strong>Оценивать</strong><small>Выбери плейлист и пройди треки по очереди</small></span>
+          <span class="action-arrow">↗</span>
+        </button>
+        <button id="homePinkButton" class="home-action-card action-pink" type="button">
+          <span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 10c0 5.65-7 10-7 10Z"/></svg></span>
+          <span class="action-card-copy"><strong>Pink Tracks</strong><small>Особенные треки с оценкой выше 12</small></span>
+          <span class="action-arrow">↗</span>
+        </button>
+        <button id="homeStatsButton" class="home-action-card" type="button">
+          <span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M8 16v-4m5 4V7m5 9V3"/></svg></span>
+          <span class="action-card-copy"><strong>Статистика</strong><small>Средние баллы, лучшие треки и Pink Tracks</small></span>
+          <span class="action-arrow">↗</span>
+        </button>
+        <button id="homeRulesButton" class="home-action-card" type="button">
+          <span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v.01M12 13a3 3 0 1 0-3-3m3 3V9m0 4c0-2 4-2 4-5a4 4 0 0 0-8 0M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg></span>
+          <span class="action-card-copy"><strong>Правила</strong><small>Как работает система оценивания</small></span>
+          <span class="action-arrow">↗</span>
+        </button>
+      </div>
+
+      <div class="home-overview-grid">
+        <article class="overview-card"><span>ПЛЕЙЛИСТОВ</span><strong id="homePlaylistTotal">0</strong><small>доступно для оценки</small></article>
+        <article class="overview-card"><span>ТРЕКОВ В КАТАЛОГЕ</span><strong id="homeTrackTotal">0</strong><small>уникальных композиций</small></article>
+        <article class="overview-card"><span>ОЦЕНЕНО</span><strong id="homeRatedTotal">0</strong><small>треков с твоей оценкой</small></article>
+        <article class="overview-card overview-pink"><span>PINK TRACKS</span><strong id="homePinkTotal">0</strong><small>особенные композиции</small></article>
+      </div>
+    </section>
+
+    <section id="playlistsView" class="view" hidden>
+      <div class="section-heading">
+        <div><p class="eyebrow">ОЦЕНИВАНИЕ</p><h2 id="evaluateHeading">Выбери категорию</h2><p id="evaluateDescription" class="page-description">Сначала выбери раздел, затем открой нужный плейлист.</p></div>
+        <span id="playlistCount" class="heading-count"></span>
+      </div>
+      <div id="dataStatus" class="data-status"><span class="status-dot"></span>Демо-данные</div>
+      <div id="categoryList" class="category-grid"></div>
+      <div id="categoryNavigation" class="category-navigation" hidden>
+        <button id="categoryBackButton" class="back-link" type="button">Все категории</button>
+        <div class="category-active-heading"><h3 id="activeCategoryTitle"></h3><p id="activeCategoryDescription"></p></div>
+      </div>
+      <div id="playlistList" class="playlist-grid" hidden></div>
+    </section>
+
+    <section id="pinkView" class="view" hidden>
+      <div class="page-topline pink-page-heading">
+        <div><p class="eyebrow">SPECIAL COLLECTION</p><h1>Pink Tracks</h1><p class="page-description">Треки, в которых хотя бы один критерий вышел за пределы обычной шкалы.</p></div>
+        <div class="pink-total-pill"><span class="pink-total-dot"></span><strong id="pinkTrackCount">0</strong><span>особенных треков</span></div>
+      </div>
+      <div id="pinkTrackList" class="pink-track-grid"></div>
+      <div id="pinkTrackEmpty" class="empty-state" hidden>Пока нет Pink Tracks. Такой статус появляется, когда хотя бы один критерий получает оценку выше 12.</div>
+    </section>
+
+    <section id="statsView" class="view" hidden>
+      <div class="page-topline"><div><p class="eyebrow">ТВОЯ КОЛЛЕКЦИЯ</p><h1>Статистика</h1><p class="page-description">Сводка по всем трекам, которые ты оценил.</p></div><span class="stats-period">Личные оценки в этом браузере</span></div>
+      <div class="stats-overview-grid">
+        <article class="stats-big-card stats-average"><span>СРЕДНЯЯ ОЦЕНКА ТРЕКОВ</span><strong id="statsAverage">—</strong><small>среднее от суммы четырёх критериев</small></article>
+        <article class="stats-big-card"><span>ОЦЕНЕНО</span><strong id="statsRated">0</strong><small>уникальных треков</small></article>
+        <article class="stats-big-card stats-pink"><span>PINK TRACKS</span><strong id="statsPink">0</strong><small>с хотя бы одним критерием выше 12</small></article>
+        <article class="stats-big-card"><span>ПЛЕЙЛИСТОВ</span><strong id="statsPlaylists">0</strong><small>в каталоге</small></article>
+      </div>
+      <section class="stats-panel"><div class="panel-title"><div><p class="eyebrow">СРЕДНИЕ БАЛЛЫ</p><h2>По критериям</h2></div></div><div id="statsCriteria" class="stats-criteria-list"></div></section>
+      <section class="stats-panel"><div class="panel-title"><div><p class="eyebrow">ТВОЙ РЕЙТИНГ</p><h2>Лучшие оценённые треки</h2></div><span id="statsTrackCount" class="heading-count"></span></div><div id="statsTrackList" class="stats-track-list"></div></section>
+      <div class="stats-deep-grid">
+        <section class="stats-panel"><div class="panel-title"><div><p class="eyebrow">PLAYLIST RANKING</p><h2>Лучшие плейлисты</h2></div><span class="heading-count">Только завершённые</span></div><div id="statsPlaylistList" class="stats-playlist-list"></div></section>
+        <section class="stats-panel"><div class="panel-title"><div><p class="eyebrow">CATEGORY LEADERS</p><h2>Лучшие по критериям</h2></div></div><div id="statsCriterionLeaders" class="stats-leaders-list"></div></section>
+      </div>
+    </section>
+
+    <section id="rulesView" class="view" hidden>
+      <div class="page-topline"><div><p class="eyebrow">КАК ЭТО РАБОТАЕТ</p><h1>Правила оценивания</h1><p class="page-description">Одна система для всех треков и плейлистов.</p></div></div>
+      <div class="rules-layout">
+        <section class="rules-main-card"><span class="rules-step">01 / MATILDATRACKS</span><h2>Музыка, которую можно оценить по-своему</h2><p>MatildaTracks — площадка для оценки композиций и целых плейлистов. Здесь каждый трек получает собственный набор баллов, а подборки собирают эти оценки в общую картину.</p><p>Оценивай не только общее впечатление: четыре критерия помогают понять, за что именно тебе нравится композиция.</p></section>
+        <section class="rules-main-card"><span class="rules-step">02 / ЧЕТЫРЕ КРИТЕРИЯ</span><h2>Из чего складывается оценка</h2><div class="rules-criteria-grid"><div><strong>Бит</strong><small>Звучание, ритм, инструментал и качество продакшна.</small></div><div><strong>Текст</strong><small>Смысл, рифмы, образы и интересные строки.</small></div><div><strong>Флоу</strong><small>Читка, ритмика, подача и исполнение.</small></div><div><strong>Вайб</strong><small>Атмосфера, настроение и эмоции от прослушивания.</small></div></div></section>
+        <section class="rules-pink-card"><div class="pink-mark">PINK</div><div><span class="rules-step">03 / ОСОБАЯ КАТЕГОРИЯ</span><h2>Pink Track — что-то особенное</h2><p>Обычно каждый критерий оценивается от 0 до 12. Если композиция для тебя особенная, включи дополнительный диапазон маленькой круглой кнопкой рядом с оценкой и поставь от 12.1 до 18. Достаточно одного такого критерия, чтобы трек получил статус Pink Track. Это не просто высокая техническая оценка, а знак личной связи с музыкой: сильных эмоций, воспоминаний или ощущения, что композиция стала чем-то своим.</p></div></section>
+        <section class="rules-side-card"><span class="rules-step">04 / ОБЩАЯ ОЦЕНКА</span><h2>Сумма четырёх критериев</h2><p>Оценка трека — это сумма Бита, Текста, Флоу и Вайба. Максимум — 72 балла. Для плейлиста рассчитывается среднее арифметическое оценок всех его треков.</p><p class="rules-note">Неоценённые композиции не считаются нулями. Средняя оценка плейлиста появляется только после того, как оценены все треки.</p></section>
+        <section class="rules-side-card"><span class="rules-step">05 / КАК ПРОХОДИТ ОЦЕНИВАНИЕ</span><h2>Один плейлист за раз</h2><ol><li>Сначала выбери категорию — например, альбомы, сборники или EP, — затем открой нужный плейлист.</li><li>Посмотри обложку, прогресс и итоговую оценку, если плейлист уже завершён.</li><li>Нажми «Начать оценивание» и, если предложено, выбери порядок треков.</li><li>Прослушай трек, прочитай текст и выставь четыре оценки.</li><li>Нажимай «Следующий трек», чтобы продолжить.</li><li>После последнего трека откроется итоговая страница.</li></ol><p class="rules-note">Плейлисты могут проходиться по порядку, в случайной последовательности или с выбором режима перед стартом. Вернуться к уже пройденному треку нельзя. Чтобы изменить оценки, запусти переоценку всего плейлиста.</p></section>
+        <section class="rules-side-card"><span class="rules-step">06 / ОДНА ОЦЕНКА НА КОМПОЗИЦИЮ</span><h2>Оценки сохраняются между плейлистами</h2><p>У каждого трека есть уникальный ID. Если одна композиция входит в несколько плейлистов, её оценка будет одинаковой везде. Повторное оценивание заменяет предыдущую оценку.</p><p class="rules-note">Оценки сохраняются в браузере на этом устройстве. Для синхронизации с другими устройствами нужна общая база данных.</p></section>
+      </div>
+    </section>
+
+    <section id="playlistView" class="view" hidden>
+      <button id="backToPlaylists" class="back-link" type="button">Все плейлисты</button>
+
+      <div class="playlist-hero">
+        <div class="playlist-hero-main">
+          <div id="playlistCover" class="cover cover-large placeholder-cover" aria-hidden="true"></div>
+          <div class="playlist-heading-info">
+            <p class="eyebrow">PLAYLIST</p>
+            <h1 id="playlistTitle"></h1>
+            <p id="playlistMeta" class="playlist-subtitle"></p>
+            <div id="playlistCompletedStats" class="playlist-completed-stats" hidden>
+              <div class="playlist-completed-score"><span>ОЦЕНКА ПЛЕЙЛИСТА</span><strong id="playlistCompletedAverage">—</strong><small>из 72 баллов</small></div>
+              <div class="playlist-completed-pink"><span>PINK TRACKS</span><strong id="playlistCompletedPink">0</strong><small>особенных композиций</small></div>
+            </div>
+          </div>
+        </div>
+        <button id="startPlaylistRating" class="primary-button start-button" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7z"/></svg>
+          <span id="startPlaylistRatingLabel">Начать оценивание</span>
+        </button>
+      </div>
+
+      <div class="playlist-insights playlist-insights-compact">
+        <article class="playlist-insight-card playlist-insight-progress"><span class="muted-label">ПРОГРЕСС ОЦЕНИВАНИЯ</span><strong id="progressText">0 / 0</strong><div class="progress-track"><div id="progressFill" class="progress-fill"></div></div><span id="progressPercent" class="progress-percent">0%</span></article>
+        <article class="playlist-insight-card"><span class="muted-label">ВСЕГО ТРЕКОВ</span><strong id="playlistTotalTracks">0</strong><small>композиций в подборке</small></article>
+      </div>
+
+      <section id="playlistRankingSection" class="playlist-ranking-section" hidden>
+        <div class="playlist-ranking-heading">
+          <div><p class="eyebrow">ТВОЙ РЕЗУЛЬТАТ</p><h2>Оценённые треки</h2><p>От самой высокой оценки к самой низкой</p></div>
+          <span class="playlist-ranking-complete"><span></span>Плейлист завершён</span>
+        </div>
+        <div id="playlistRankedTracks" class="playlist-ranked-tracks"></div>
+      </section>
+
+    </section>
+
+    <section id="trackView" class="view" hidden>
+      <div class="rating-context">
+        <div>
+          <p class="eyebrow">TRACK RATING</p>
+          <span id="ratingQueuePosition" class="queue-position">Трек 1 из 1</span>
+        </div>
+      </div>
+
+      <div class="rating-layout">
+          <section class="track-side-card">
+            <div id="trackCover" class="cover detail-cover placeholder-cover" aria-hidden="true"></div>
+            <div class="track-side-info">
+              <p class="eyebrow">NOW RATING</p>
+              <h1 id="trackTitle"></h1>
+              <p id="trackArtist" class="track-artist"></p>
+            </div>
+            <div class="custom-player" id="customPlayer">
+              <audio id="audioPlayer" preload="metadata"></audio>
+              <div class="player-main-row">
+                <button id="playPauseButton" class="play-button" type="button" aria-label="Воспроизвести">
+                  <svg id="playIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>
+                  <svg id="pauseIcon" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M8 5h3v14H8zM14 5h3v14h-3z"/></svg>
+                </button>
+                <div class="player-track-area">
+                  <div class="player-time-row"><span id="playerCurrent">0:00</span><span id="playerDuration">0:00</span></div>
+                  <input id="seekRange" class="player-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Позиция воспроизведения">
+                </div>
+              </div>
+              <div class="player-bottom-row">
+                <span id="playerState" class="player-state">Готов к воспроизведению</span>
+                <div class="volume-control">
+                  <button id="volumeButton" class="icon-button" type="button" aria-label="Выключить звук">
+                    <svg id="volumeIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zM16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></svg>
+                    <svg id="muteIcon" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M4 10v4h4l5 4V6l-5 4H4zM17 9l5 6m0-6-5 6"/></svg>
+                  </button>
+                  <input id="volumeRange" class="volume-range" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Громкость">
+                  <span id="volumeValue" class="volume-value">80%</span>
+                </div>
+              </div>
+              <p id="audioMissing" class="audio-missing" hidden>Аудиофайл не найден. Добавь его в папку audio.</p>
+            </div>
+            <p id="trackPlays" class="plays-line"></p>
+          </section>
+
+          <section id="lyricsSection" class="lyrics-panel" aria-label="Текст трека">
+            <div class="lyrics-panel-head">
+              <div><p class="eyebrow">LYRICS</p><h2>Текст трека</h2></div>
+              <span id="lyricsStatus" class="lyrics-status">Прокручивай текст</span>
+            </div>
+            <div id="lyricsScroll" class="lyrics-scroll" tabindex="0">
+              <pre id="lyricsText"></pre>
+              <div id="lyricsEmpty" class="lyrics-empty" hidden>Для этого трека пока нет текста.</div>
+            </div>
+          </section>
+
+        <section class="rating-panel">
+          <div class="rating-panel-heading">
+            <div>
+              <p class="eyebrow">YOUR VERDICT</p>
+              <h2>Оцени трек</h2>
+              <p class="rating-hint">Выставь оценки по четырём критериям.</p>
+            </div>
+            <div id="pinkStatus" class="pink-status" hidden><span></span>PINK TRACK</div>
+          </div>
+
+          <div id="previousRating" class="previous-rating" hidden>
+            <div class="previous-rating-header">
+              <span>ПРЕДЫДУЩАЯ ОЦЕНКА</span>
+              <strong id="previousRatingTotal">—</strong>
+            </div>
+            <div id="previousRatingValues" class="previous-rating-values"></div>
+          </div>
+
+          <div class="criteria-list">
+            <div class="criterion">
+              <div class="criterion-top"><label class="criterion-name" for="beatRange">Бит</label><span class="criterion-controls"><output id="beatValue" for="beatRange">0.0</output><button class="range-mode-toggle" type="button" data-criterion="beat" aria-pressed="false" title="Открыть диапазон до 18">12+</button></span></div>
+              <input id="beatRange" type="range" min="0" max="12" step="0.1" value="0">
+            </div>
+            <div class="criterion">
+              <div class="criterion-top"><label class="criterion-name" for="lyricsRange">Текст</label><span class="criterion-controls"><output id="lyricsValue" for="lyricsRange">0.0</output><button class="range-mode-toggle" type="button" data-criterion="lyrics" aria-pressed="false" title="Открыть диапазон до 18">12+</button></span></div>
+              <input id="lyricsRange" type="range" min="0" max="12" step="0.1" value="0">
+            </div>
+            <div class="criterion">
+              <div class="criterion-top"><label class="criterion-name" for="flowRange">Флоу</label><span class="criterion-controls"><output id="flowValue" for="flowRange">0.0</output><button class="range-mode-toggle" type="button" data-criterion="flow" aria-pressed="false" title="Открыть диапазон до 18">12+</button></span></div>
+              <input id="flowRange" type="range" min="0" max="12" step="0.1" value="0">
+            </div>
+            <div class="criterion">
+              <div class="criterion-top"><label class="criterion-name" for="vibeRange">Вайб</label><span class="criterion-controls"><output id="vibeValue" for="vibeRange">0.0</output><button class="range-mode-toggle" type="button" data-criterion="vibe" aria-pressed="false" title="Открыть диапазон до 18">12+</button></span></div>
+              <input id="vibeRange" type="range" min="0" max="12" step="0.1" value="0">
+            </div>
+          </div>
+
+          <div class="score-card">
+            <div class="score-copy">
+              <span class="muted-label">ОБЩАЯ ОЦЕНКА</span>
+              <strong id="totalScore" class="total-score">0.0 <span>/ 48</span></strong>
+            </div>
+            <div class="score-scale-copy">Сумма четырёх критериев</div>
+          </div>
+
+          <div class="rating-actions">
+            <p id="saveMessage" class="save-message" role="status" aria-live="polite">Оценка сохраняется автоматически при изменении шкал.</p>
+          </div>
+
+          <div class="queue-navigation">
+            <button id="nextTrackButton" class="primary-button next-button" type="button">Следующий трек</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="resultsView" class="view" hidden>
+      <div class="results-heading results-playlist-hero">
+        <div id="resultsPlaylistCover" class="cover results-playlist-cover placeholder-cover" aria-hidden="true"></div>
+        <div class="results-heading-copy">
+          <p class="eyebrow">PLAYLIST FINISHED</p>
+          <h1 id="resultsPlaylistName" class="results-playlist-name"></h1>
+          <p id="resultsDescription" class="results-description"></p>
+          <div class="results-hero-score"><strong id="resultsAverage" class="result-big-number">—</strong><span>/ 72</span><small>СРЕДНЯЯ ОЦЕНКА ПЛЕЙЛИСТА</small></div>
+        </div>
+      </div>
+
+      <div class="results-summary-grid">
+        <article class="result-summary-card">
+          <span class="muted-label">ОЦЕНЕНО</span>
+          <strong id="resultsRated" class="result-big-number">0 / 0</strong>
+          <span class="result-card-caption">треков в плейлисте</span>
+        </article>
+        <article class="result-summary-card result-pink-card">
+          <span class="muted-label">PINK TRACKS</span>
+          <strong id="resultsPink" class="result-big-number">0</strong>
+          <span class="result-card-caption">особенных треков</span>
+        </article>
+        <article class="result-summary-card">
+          <span class="muted-label">ЛУЧШИЙ РЕЗУЛЬТАТ</span>
+          <strong id="resultsBest" class="result-big-number">—</strong>
+          <span id="resultsBestName" class="result-card-caption">Пока нет оценок</span>
+        </article>
+      </div>
+
+      <section class="results-criteria-card">
+        <div class="results-section-heading">
+          <div>
+            <p class="eyebrow">AVERAGE BY CATEGORY</p>
+            <h2>Средние баллы по критериям</h2>
+          </div>
+        </div>
+        <div id="resultsCriteria" class="results-criteria-grid"></div>
+      </section>
+
+      <section class="results-tracks-section">
+        <div class="results-section-heading">
+          <div>
+            <p class="eyebrow">TRACK BREAKDOWN</p>
+            <h2>Оценка каждого трека</h2>
+          </div>
+          <span id="resultsTrackCount" class="heading-count"></span>
+        </div>
+        <div class="results-table-wrap">
+          <div class="results-table-head"><span>ТРЕК</span><span>БИТ</span><span>ТЕКСТ</span><span>ФЛОУ</span><span>ВАЙБ</span><span>ИТОГО</span></div>
+          <div id="resultsTrackList" class="results-track-list"></div>
+        </div>
+      </section>
+
+      <div class="results-actions">
+        <button id="resultsBackButton" class="secondary-button" type="button">Вернуться к плейлисту</button>
+        <button id="resultsRetakeButton" class="primary-button" type="button">Переоценить весь плейлист</button>
+      </div>
+    </section>
+
+    <div id="orderChoiceModal" class="app-modal-backdrop" hidden role="presentation">
+      <section class="app-modal-card order-choice-card" role="dialog" aria-modal="true" aria-labelledby="orderChoiceTitle">
+        <div class="modal-symbol modal-symbol-neutral">↕</div>
+        <p class="eyebrow">ПОРЯДОК ОЦЕНИВАНИЯ</p>
+        <h2 id="orderChoiceTitle">Как пройти плейлист?</h2>
+        <p>Выбери порядок прохождения. Если случайный порядок выключен, треки будут идти так, как записаны в плейлисте. Повторов не будет.</p>
+        <label class="order-random-option" for="orderRandomCheckbox">
+          <input id="orderRandomCheckbox" type="checkbox">
+          <span class="order-random-checkmark" aria-hidden="true"></span>
+          <span class="order-random-copy"><strong>Случайный порядок</strong><small>Перемешать треки перед началом</small></span>
+        </label>
+        <button id="orderStartButton" class="primary-button order-start-button" type="button">Начать оценивание</button>
+        <button id="orderCancelButton" class="modal-cancel-button" type="button">Отмена</button>
+      </section>
+    </div>
+
+    <div id="pinkIntroModal" class="app-modal-backdrop" hidden role="presentation">
+      <section class="app-modal-card pink-intro-card" role="dialog" aria-modal="true" aria-labelledby="pinkIntroTitle">
+        <div class="pink-intro-mark"><span></span>PINK</div>
+        <p class="eyebrow">ОСОБЕННОЕ ОТНОШЕНИЕ К МУЗЫКЕ</p>
+        <h2 id="pinkIntroTitle">Pink — больше, чем просто музыка</h2>
+        <p>Pink — это не награда за идеальный бит или безупречный текст. Так отмечается трек, который значит для тебя что-то личное: цепляет сильнее остальных, возвращает к воспоминаниям, задаёт настроение или просто ощущается особенным.</p>
+        <p class="pink-intro-note">Если композиция для тебя действительно особенная, можешь выйти за обычную шкалу и поставить ей до 18 баллов.</p>
+        <label class="modal-checkbox"><input id="pinkIntroDontShow" type="checkbox"><span>Больше не показывать это окно</span></label>
+        <button id="pinkIntroContinue" class="primary-button pink-modal-continue" type="button">Понятно, продолжить</button>
+      </section>
+    </div>
+
+    <p id="globalError" class="global-error" role="alert" hidden></p>
+  </main>
+
+</body>
+</html>

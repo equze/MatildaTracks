@@ -1,0 +1,46 @@
+{
+  "categories": [
+    {
+      "id": "artists",
+      "name": "Исполнители",
+      "pfp": "",
+      "description": "Оценивай треки одного исполнителя"
+    },
+    {
+      "id": "lp",
+      "name": "Альбомы",
+      "pfp": "",
+      "description": "Оценивай целые музыкальные альбомы"
+    }
+  ],
+
+
+
+
+  "playlists": [
+    {
+      "id": "cardinparis",
+      "name": "cardinparis",
+      "category": "artists",
+      "pfp": "crd.webp",
+      "tracks": "1-44",
+      "random": 2
+    },
+    {
+      "id": "autism",
+      "name": "autism",
+      "category": "lp",
+      "pfp": "autism.png",
+      "tracks": "20-29",
+      "random": 0
+    },
+    {
+      "id": "lovefetish",
+      "name": "love: fetish",
+      "category": "lp",
+      "pfp": "lovefetish.png",
+      "tracks": "33-44",
+      "random": 2
+    }
+  ]
+}
