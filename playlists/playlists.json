@@ -11,6 +11,12 @@
       "name": "Альбомы",
       "pfp": "",
       "description": "Оценивай целые музыкальные альбомы"
+    },
+    {
+      "id": "col",
+      "name": "Сборники",
+      "pfp": "",
+      "description": "Коллекции треков по общей теме"
     }
   ],
 
@@ -41,6 +47,71 @@
       "pfp": "lovefetish.png",
       "tracks": "33-44",
       "random": 2
+    },
+    {
+      "id": "winter27",
+      "name": "винтер найт фак 27",
+      "category": "col",
+      "pfp": "winter.jpg",
+      "tracks": "45-174",
+      "random": 0,
+      "discs": [
+      {
+        "id": "27i",
+        "name": "I. double r intro",
+        "tracks": "45-55"
+      },
+      {
+        "id": "27ii",
+        "name": "II. some times b4 crazy",
+        "tracks": "56-62"
+      },
+      {
+        "id": "27iii",
+        "name": "III. crazy",
+        "tracks": "63-73"
+      },
+      {
+        "id": "27iv",
+        "name": "IV. js listen and shut up",
+        "tracks": "74-84"
+      },
+      {
+        "id": "27v",
+        "name": "V. why i see weird dreams",
+        "tracks": "85-96"
+      },
+      {
+        "id": "27vi",
+        "name": "VI. music 4ever",
+        "tracks": "97-101"
+      },
+      {
+        "id": "27vii",
+        "name": "VII. i love winter",
+        "tracks": "102-126"
+      },
+      {
+        "id": "27viii",
+        "name": "VIII. lying under snow <3",
+        "tracks": "127-140"
+      },
+      {
+        "id": "27ix",
+        "name": "IX. frozen tears",
+        "tracks": "141-151"
+      },
+      {
+        "id": "27x",
+        "name": "X. i hate winter",
+        "tracks": "152-165"
+      },
+      {
+        "id": "27xi",
+        "name": "XI. i kill myself after new year chimes",
+        "tracks": "166-174"
+      }
+      ]
     }
   ]
 }

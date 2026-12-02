@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=2.0.1">
-  <script src="./script.js?v=2.0.1" defer></script>
+  <link rel="stylesheet" href="./style.css?v=2.0.3">
+  <script src="./script.js?v=2.0.3" defer></script>
 </head>
 <body>
   <div class="app-background" aria-hidden="true"></div>
@@ -182,7 +182,7 @@
         <section class="rules-main-card"><span class="rules-step">01 / MATILDATRACKS</span><h2>Музыка, которую можно оценить по-своему</h2><p>MatildaTracks — площадка для оценки композиций и целых плейлистов. Здесь каждый трек получает собственный набор баллов, а подборки собирают эти оценки в общую картину.</p><p>Оценивай не только общее впечатление: четыре критерия помогают понять, за что именно тебе нравится композиция.</p></section>
         <section class="rules-main-card"><span class="rules-step">02 / ЧЕТЫРЕ КРИТЕРИЯ</span><h2>Из чего складывается оценка</h2><div class="rules-criteria-grid"><div><strong>Бит</strong><small>Звучание, ритм, инструментал и качество продакшна.</small></div><div><strong>Текст</strong><small>Смысл, рифмы, образы и интересные строки.</small></div><div><strong>Флоу</strong><small>Читка, ритмика, подача и исполнение.</small></div><div><strong>Вайб</strong><small>Атмосфера, настроение и эмоции от прослушивания.</small></div></div></section>
         <section class="rules-pink-card"><div class="pink-mark">PINK</div><div><span class="rules-step">03 / ОСОБАЯ КАТЕГОРИЯ</span><h2>Pink Track — что-то особенное</h2><p>Обычно каждый критерий оценивается от 0 до 12. Если композиция для тебя особенная, включи дополнительный диапазон маленькой круглой кнопкой рядом с оценкой и поставь от 12.1 до 18. Достаточно одного такого критерия, чтобы трек получил статус Pink Track. Это не просто высокая техническая оценка, а знак личной связи с музыкой: сильных эмоций, воспоминаний или ощущения, что композиция стала чем-то своим.</p></div></section>
-        <section class="rules-side-card"><span class="rules-step">04 / ОБЩАЯ ОЦЕНКА</span><h2>Сумма четырёх критериев</h2><p>Оценка трека — это сумма Бита, Текста, Флоу и Вайба. Максимум — 72 балла. Для плейлиста рассчитывается среднее арифметическое оценок всех его треков.</p><p class="rules-note">Неоценённые композиции не считаются нулями. Средняя оценка плейлиста появляется только после того, как оценены все треки.</p></section>
+        <section class="rules-side-card"><span class="rules-step">04 / ОБЩАЯ ОЦЕНКА</span><h2>Сумма четырёх критериев</h2><p>Оценка трека — это сумма Бита, Текста, Флоу и Вайба. Максимум — 72 балла. Для плейлиста рассчитывается среднее арифметическое оценок всех его треков.</p><p>Если плейлист разделён на диски, у каждого диска отдельно рассчитывается средняя оценка по его композициям. Общая оценка плейлиста при этом учитывает все треки всех дисков.</p><p class="rules-note">Неоценённые композиции не считаются нулями. Финальная оценка плейлиста появляется после того, как оценены все треки.</p></section>
         <section class="rules-side-card"><span class="rules-step">05 / КАК ПРОХОДИТ ОЦЕНИВАНИЕ</span><h2>Один плейлист за раз</h2><ol><li>Сначала выбери категорию — например, альбомы, сборники или EP, — затем открой нужный плейлист.</li><li>Посмотри обложку, прогресс и итоговую оценку, если плейлист уже завершён.</li><li>Нажми «Начать оценивание» и, если предложено, выбери порядок треков.</li><li>Прослушай трек, прочитай текст и выставь четыре оценки.</li><li>Нажимай «Следующий трек», чтобы продолжить.</li><li>После последнего трека откроется итоговая страница.</li></ol><p class="rules-note">Плейлисты могут проходиться по порядку, в случайной последовательности или с выбором режима перед стартом. Вернуться к уже пройденному треку нельзя. Чтобы изменить оценки, запусти переоценку всего плейлиста.</p></section>
         <section class="rules-side-card"><span class="rules-step">06 / ОДНА ОЦЕНКА НА КОМПОЗИЦИЮ</span><h2>Оценки сохраняются между плейлистами</h2><p>У каждого трека есть уникальный ID. Если одна композиция входит в несколько плейлистов, её оценка будет одинаковой везде. Повторное оценивание заменяет предыдущую оценку.</p><p class="rules-note">Оценки сохраняются в браузере на этом устройстве. Для синхронизации с другими устройствами нужна общая база данных.</p></section>
       </div>
@@ -209,11 +209,17 @@
           <span id="startPlaylistRatingLabel">Начать оценивание</span>
         </button>
       </div>
+      <p id="resumeRatingHint" class="resume-rating-hint" hidden></p>
 
       <div class="playlist-insights playlist-insights-compact">
         <article class="playlist-insight-card playlist-insight-progress"><span class="muted-label">ПРОГРЕСС ОЦЕНИВАНИЯ</span><strong id="progressText">0 / 0</strong><div class="progress-track"><div id="progressFill" class="progress-fill"></div></div><span id="progressPercent" class="progress-percent">0%</span></article>
         <article class="playlist-insight-card"><span class="muted-label">ВСЕГО ТРЕКОВ</span><strong id="playlistTotalTracks">0</strong><small>композиций в подборке</small></article>
       </div>
+
+      <section id="playlistDiscsSection" class="disc-scores-section" hidden>
+        <div class="disc-scores-heading"><div><p class="eyebrow">ALBUM BREAKDOWN</p><h2>Оценки дисков</h2><p>Средняя оценка каждого диска считается по входящим в него трекам.</p></div></div>
+        <div id="playlistDiscsList" class="disc-scores-grid"></div>
+      </section>
 
       <section id="playlistRankingSection" class="playlist-ranking-section" hidden>
         <div class="playlist-ranking-heading">
@@ -227,7 +233,11 @@
 
     <section id="trackView" class="view" hidden>
       <div class="rating-context">
-        <div>
+        <button id="exitRatingButton" class="rating-exit-button" type="button" aria-label="Выйти из оценивания и сохранить прогресс">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5M8.5 12H21"/></svg>
+          <span>Выйти</span>
+        </button>
+        <div class="rating-context-copy">
           <p class="eyebrow">TRACK RATING</p>
           <span id="ratingQueuePosition" class="queue-position">Трек 1 из 1</span>
         </div>
@@ -235,6 +245,7 @@
 
       <div class="rating-layout">
           <section class="track-side-card">
+            <div id="trackDiscLabel" class="track-disc-label" hidden></div>
             <div id="trackCover" class="cover detail-cover placeholder-cover" aria-hidden="true"></div>
             <div class="track-side-info">
               <p class="eyebrow">NOW RATING</p>
@@ -365,6 +376,11 @@
         </article>
       </div>
 
+      <section id="resultsDiscsSection" class="disc-scores-section results-disc-scores-section" hidden>
+        <div class="disc-scores-heading"><div><p class="eyebrow">DISC SCORES</p><h2>Результаты по дискам</h2><p>У каждого диска своя средняя оценка.</p></div></div>
+        <div id="resultsDiscsList" class="disc-scores-grid"></div>
+      </section>
+
       <section class="results-criteria-card">
         <div class="results-section-heading">
           <div>
@@ -394,6 +410,21 @@
         <button id="resultsRetakeButton" class="primary-button" type="button">Переоценить весь плейлист</button>
       </div>
     </section>
+
+    <div id="ratingModeModal" class="app-modal-backdrop" hidden role="presentation">
+      <section class="app-modal-card rating-mode-card" role="dialog" aria-modal="true" aria-labelledby="ratingModeTitle">
+        <div class="modal-symbol modal-symbol-neutral">↻</div>
+        <p class="eyebrow">ПОВТОРНОЕ ОЦЕНИВАНИЕ</p>
+        <h2 id="ratingModeTitle">Как оценим плейлист?</h2>
+        <p>Можно пройти все композиции заново или оценить только те треки, которых раньше не было в подборке.</p>
+        <div class="rating-mode-actions">
+          <button id="ratingModeAllButton" class="primary-button" type="button">Переоценить полностью</button>
+          <button id="ratingModeNewButton" class="secondary-button" type="button">Оценить только новое</button>
+        </div>
+        <p id="ratingModeNewCount" class="rating-mode-count">Новых треков: 0</p>
+        <button id="ratingModeCancelButton" class="modal-cancel-button" type="button">Отмена</button>
+      </section>
+    </div>
 
     <div id="orderChoiceModal" class="app-modal-backdrop" hidden role="presentation">
       <section class="app-modal-card order-choice-card" role="dialog" aria-modal="true" aria-labelledby="orderChoiceTitle">

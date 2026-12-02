@@ -9,10 +9,6 @@ const STORAGE = {
   pinkIntroDismissed: 'matildaTracksPinkIntroDismissedV1'
 };
 
-const BACKUP_FORMAT = 'matildatracks-user-data';
-const BACKUP_VERSION = 1;
-const STORAGE_PREFIX = 'matildaTracks';
-
 const DEMO_TRACKS = [
   { id: '1', title: 'Demo Artist - Night Drive', pfp: '1.webp', text: '1.txt', plays: 32000, audio: './audio/1.mp3' },
   { id: '2', title: 'Sample Duo - Pink Sky', pfp: '2.webp', text: '2.txt', plays: 1210000, audio: './audio/2.mp3' },
@@ -77,14 +73,6 @@ const elements = {
   pinkView: $('pinkView'),
   statsView: $('statsView'),
   rulesView: $('rulesView'),
-  dataView: $('dataView'),
-  dataRatingsCount: $('dataRatingsCount'),
-  dataPinkCount: $('dataPinkCount'),
-  dataPlaysCount: $('dataPlaysCount'),
-  dataActionStatus: $('dataActionStatus'),
-  exportUserDataButton: $('exportUserDataButton'),
-  importUserDataButton: $('importUserDataButton'),
-  importUserDataFile: $('importUserDataFile'),
   playlistView: $('playlistView'),
   trackView: $('trackView'),
   resultsView: $('resultsView'),
@@ -97,8 +85,6 @@ const elements = {
   evaluateHeading: $('evaluateHeading'),
   evaluateDescription: $('evaluateDescription'),
   orderChoiceModal: $('orderChoiceModal'),
-  orderRandomCheckbox: $('orderRandomCheckbox'),
-  orderStartButton: $('orderStartButton'),
   pinkIntroModal: $('pinkIntroModal'),
   pinkIntroDontShow: $('pinkIntroDontShow'),
   playlistCount: $('playlistCount'),
@@ -114,8 +100,11 @@ const elements = {
   progressPercent: $('progressPercent'),
   progressFill: $('progressFill'),
   playlistTotalTracks: $('playlistTotalTracks'),
+  playlistDiscsSection: $('playlistDiscsSection'),
+  playlistDiscsList: $('playlistDiscsList'),
   playlistRankingSection: $('playlistRankingSection'),
   playlistRankedTracks: $('playlistRankedTracks'),
+  trackDiscLabel: $('trackDiscLabel'),
   trackCover: $('trackCover'),
   trackTitle: $('trackTitle'),
   trackArtist: $('trackArtist'),
@@ -158,6 +147,8 @@ const elements = {
   resultsBestName: $('resultsBestName'),
   resultsCriteria: $('resultsCriteria'),
   resultsTrackCount: $('resultsTrackCount'),
+  resultsDiscsSection: $('resultsDiscsSection'),
+  resultsDiscsList: $('resultsDiscsList'),
   resultsTrackList: $('resultsTrackList'),
   resultsRetakeButton: $('resultsRetakeButton'),
   resultsBackButton: $('resultsBackButton'),
@@ -238,97 +229,35 @@ function splitArtistTitle(fullTitle) {
   };
 }
 
-const PROJECT_ROOT_FOLDERS = new Set(['audio', 'data', 'pfps', 'playlists', 'texts']);
-
-function projectUrl(relativePath) {
-  // Resolve from the document directory, preserving GitHub Pages project subpaths.
-  return new URL(String(relativePath).replace(/^\.\//, ''), document.baseURI).href;
-}
-
-function encodeAssetPath(path) {
-  return path.split('/').map((part) => {
-    try { return encodeURIComponent(decodeURIComponent(part)); }
-    catch { return encodeURIComponent(part); }
-  }).join('/');
-}
-
 function resolveAssetUrl(folder, value) {
   const raw = String(value ?? '').trim();
   if (!raw) return '';
-  if (/^(https?:|data:|blob:|file:)/i.test(raw) || raw.startsWith('//')) return raw;
-
-  const usesRootRelativePath = raw.startsWith('/') || raw.startsWith('./');
-  const normalized = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/^\/+/, '');
+  // Allow an absolute URL, or a filename / folder-prefixed path from tracks.txt.
+  if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+  let normalized = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/^\/+/, '');
+  const folderPrefix = `${folder.toLowerCase()}/`;
+  if (normalized.toLowerCase().startsWith(folderPrefix)) normalized = normalized.slice(folder.length + 1);
   const segments = normalized.split('/').filter((part) => part && part !== '.');
   if (!segments.length || segments.includes('..')) return '';
-
-  // Preserve explicit project-root paths (./assets/cover.png), and recognize
-  // known folder prefixes even if a repository name was included before them.
-  const rootFolderIndex = segments.findIndex((part) => PROJECT_ROOT_FOLDERS.has(part.toLowerCase()));
-  const rootedPath = rootFolderIndex >= 0
-    ? segments.slice(rootFolderIndex).join('/')
-    : (usesRootRelativePath ? segments.join('/') : `${folder}/${segments.join('/')}`);
-  return `./${encodeAssetPath(rootedPath)}`;
-}
-
-function imageFallbackCandidates(source) {
-  const raw = String(source || '').trim();
-  if (!raw) return [];
-  if (/^(https?:|data:|blob:|file:)/i.test(raw) || raw.startsWith('//')) return [raw];
-
-  const normalized = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/^\/+/, '');
-  const segments = normalized.split('/').filter(Boolean);
-  if (!segments.length || segments.includes('..')) return [];
-  const first = segments[0].toLowerCase();
-  const rest = segments.slice(1).join('/');
-  const candidates = [raw];
-
-  // Playlist and category artwork has historically been stored in either
-  // playlists/ or pfps/. Try both, then the project root for older collections.
-  if ((first === 'playlists' || first === 'pfps') && rest) {
-    const otherFolder = first === 'playlists' ? 'pfps' : 'playlists';
-    candidates.push(`./${otherFolder}/${encodeAssetPath(rest)}`);
-    candidates.push(`./${encodeAssetPath(rest)}`);
-  } else if (!PROJECT_ROOT_FOLDERS.has(first)) {
-    candidates.push(`./pfps/${encodeAssetPath(normalized)}`);
-    candidates.push(`./playlists/${encodeAssetPath(normalized)}`);
-    candidates.push(`./${encodeAssetPath(normalized)}`);
-  }
-  return [...new Set(candidates.map((candidate) => {
-    if (/^(https?:|data:|blob:|file:|\/\/)/i.test(candidate)) return candidate;
-    return projectUrl(candidate);
-  }))];
-}
-
-function appendImageWithFallback(container, source) {
-  const candidates = imageFallbackCandidates(source);
-  if (!candidates.length) return false;
-
-  const image = document.createElement('img');
-  image.alt = '';
-  image.loading = 'eager';
-  image.decoding = 'async';
-  image.draggable = false;
-  let candidateIndex = 0;
-  image.onerror = () => {
-    candidateIndex += 1;
-    if (candidateIndex < candidates.length) {
-      image.src = candidates[candidateIndex];
-      return;
-    }
-    image.remove();
-    container.classList.add('placeholder-cover');
-  };
-  container.append(image);
-  image.src = candidates[0];
-  return true;
+  return `./${folder}/${segments.map((part) => encodeURIComponent(part)).join('/')}`;
 }
 
 function setCover(container, url, sizeClass) {
   const source = String(url || '').trim();
   container.className = `cover ${sizeClass} ${source ? '' : 'placeholder-cover'}`.trim();
   container.replaceChildren();
-  if (source) appendImageWithFallback(container, source);
+  if (!source) return;
+  const image = document.createElement('img');
+  image.src = source;
+  image.alt = '';
+  image.loading = 'eager';
+  image.decoding = 'async';
+  image.draggable = false;
+  image.onerror = () => {
+    image.remove();
+    container.classList.add('placeholder-cover');
+  };
+  container.append(image);
 }
 
 function showError(message) {
@@ -347,12 +276,11 @@ function showView(name) {
   elements.pinkView.hidden = name !== 'pink';
   elements.statsView.hidden = name !== 'stats';
   elements.rulesView.hidden = name !== 'rules';
-  if (elements.dataView) elements.dataView.hidden = name !== 'data';
   elements.playlistView.hidden = name !== 'playlist';
   elements.trackView.hidden = name !== 'track';
   elements.resultsView.hidden = name !== 'results';
   const activeSection = name === 'playlist' || name === 'track' || name === 'results' ? 'evaluate' : name;
-  [['navHome', 'home'], ['navEvaluate', 'evaluate'], ['navPink', 'pink'], ['navStats', 'stats'], ['navRules', 'rules'], ['navData', 'data']].forEach(([id, section]) => {
+  [['navHome', 'home'], ['navEvaluate', 'evaluate'], ['navPink', 'pink'], ['navStats', 'stats'], ['navRules', 'rules']].forEach(([id, section]) => {
     const button = $(id);
     if (button) button.classList.toggle('is-current', activeSection === section);
   });
@@ -401,8 +329,45 @@ function expandTrackIds(value) {
   return result;
 }
 
+function getPlaylistDiscs(playlist) {
+  if (!Array.isArray(playlist?.discs) || !playlist.discs.length) return [];
+  const discs = playlist.discs.map((disc, index) => ({
+    id: String(disc.id || `disc_${index + 1}`),
+    name: String(disc.name || `Диск ${index + 1}`),
+    tracks: expandTrackIds(disc.tracks)
+  })).filter((disc) => disc.tracks.length);
+
+  // If the playlist has tracks that are not assigned to a named disc,
+  // keep them visible as a separate group instead of losing them.
+  const assigned = new Set(discs.flatMap((disc) => disc.tracks));
+  const unassigned = expandTrackIds(playlist.tracks).filter((id) => !assigned.has(id));
+  if (unassigned.length) discs.push({ id: 'disc_unassigned', name: 'Без диска', tracks: unassigned });
+  return discs;
+}
+
+function getPlaylistDiscForTrack(playlist, trackId) {
+  return getPlaylistDiscs(playlist).find((disc) => disc.tracks.includes(String(trackId))) || null;
+}
+
+function getDiscProgress(disc) {
+  const tracks = [...new Set(expandTrackIds(disc?.tracks))].map(getTrack).filter(Boolean);
+  const rated = tracks.filter((track) => Boolean(state.ratings[track.id]));
+  const total = rated.reduce((sum, track) => sum + getScore(state.ratings[track.id]), 0);
+  return {
+    count: tracks.length,
+    rated: rated.length,
+    percent: tracks.length ? (rated.length / tracks.length) * 100 : 0,
+    average: rated.length ? total / rated.length : null,
+    pinkCount: rated.filter((track) => isPink(state.ratings[track.id])).length,
+    complete: tracks.length > 0 && rated.length === tracks.length
+  };
+}
+
 function getPlaylistTracks(playlist) {
-  return expandTrackIds(playlist.tracks).map(getTrack).filter(Boolean);
+  const playlistIds = expandTrackIds(playlist?.tracks);
+  const discIds = getPlaylistDiscs(playlist).flatMap((disc) => disc.tracks);
+  const uniqueIds = [...new Set([...playlistIds, ...discIds])];
+  return uniqueIds.map(getTrack).filter(Boolean);
 }
 
 function getPlaylistProgress(playlist) {
@@ -417,6 +382,66 @@ function getPlaylistProgress(playlist) {
     average: rated.length ? total / rated.length : null,
     pinkCount
   };
+}
+
+function renderDiscScoreCards(section, list, playlist, variant = 'playlist') {
+  if (!section || !list) return;
+  const discs = getPlaylistDiscs(playlist);
+  section.hidden = discs.length === 0;
+  list.replaceChildren();
+  if (!discs.length) return;
+
+  discs.forEach((disc, index) => {
+    const progress = getDiscProgress(disc);
+    const card = document.createElement('article');
+    card.className = `disc-score-card${progress.complete ? ' is-complete' : ''}${progress.pinkCount ? ' has-pink' : ''}${variant === 'results' ? ' is-result-disc' : ''}`;
+
+    const head = document.createElement('div');
+    head.className = 'disc-score-card-head';
+    const identity = document.createElement('div');
+    identity.className = 'disc-score-identity';
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'disc-score-index';
+    eyebrow.textContent = `DISC ${String(index + 1).padStart(2, '0')}`;
+    const name = document.createElement('h3');
+    name.textContent = disc.name;
+    identity.append(eyebrow, name);
+
+    const scoreWrap = document.createElement('div');
+    scoreWrap.className = `disc-score-value${progress.pinkCount ? ' is-pink' : ''}`;
+    const score = document.createElement('strong');
+    score.textContent = progress.average === null ? '—' : formatScore(progress.average);
+    const maximum = document.createElement('small');
+    maximum.textContent = '/ 72';
+    scoreWrap.append(score, maximum);
+    head.append(identity, scoreWrap);
+
+    const meta = document.createElement('div');
+    meta.className = 'disc-score-meta';
+    const ratedText = document.createElement('span');
+    ratedText.textContent = progress.complete ? 'Диск оценён полностью' : `${progress.rated} из ${progress.count} треков оценено`;
+    const percent = document.createElement('strong');
+    percent.textContent = `${Math.round(progress.percent)}%`;
+    meta.append(ratedText, percent);
+
+    const bar = document.createElement('div');
+    bar.className = 'disc-score-progress';
+    const fill = document.createElement('span');
+    fill.style.width = `${Math.min(100, Math.max(0, progress.percent))}%`;
+    bar.append(fill);
+
+    const foot = document.createElement('div');
+    foot.className = 'disc-score-foot';
+    const count = document.createElement('span');
+    count.textContent = `${progress.count} ${pluralize(progress.count, 'трек', 'трека', 'треков')}`;
+    const pink = document.createElement('span');
+    pink.className = progress.pinkCount ? 'disc-score-pink-count is-pink' : 'disc-score-pink-count';
+    pink.textContent = `${progress.pinkCount} Pink`;
+    foot.append(count, pink);
+
+    card.append(head, meta, bar, foot);
+    list.append(card);
+  });
 }
 
 function renderPlaylists() {
@@ -591,7 +616,16 @@ function renderHome() {
 function makeCoverNode(track, className = 'stats-track-cover') {
   const cover = document.createElement('span');
   cover.className = `${className} cover ${track?.pfp ? '' : 'placeholder-cover'}`.trim();
-  if (track?.pfp) appendImageWithFallback(cover, track.pfp);
+  if (track?.pfp) {
+    const image = document.createElement('img');
+    image.src = track.pfp;
+    image.alt = '';
+    image.loading = 'eager';
+    image.decoding = 'async';
+    image.draggable = false;
+    image.onerror = () => { image.remove(); cover.classList.add('placeholder-cover'); };
+    cover.append(image);
+  }
   return cover;
 }
 
@@ -682,7 +716,17 @@ function renderStats() {
       rank.className = 'stats-rank';
       rank.textContent = String(index + 1).padStart(2, '0');
       const cover = document.createElement('span');
-      setCover(cover, playlist.pfp, 'stats-playlist-cover');
+      cover.className = `stats-playlist-cover cover ${playlist.pfp ? '' : 'placeholder-cover'}`.trim();
+      if (playlist.pfp) {
+        const image = document.createElement('img');
+        image.src = playlist.pfp;
+        image.alt = '';
+        image.loading = 'eager';
+        image.decoding = 'async';
+        image.draggable = false;
+        image.onerror = () => { image.remove(); cover.classList.add('placeholder-cover'); };
+        cover.append(image);
+      }
       const info = document.createElement('span');
       info.className = 'stats-playlist-info';
       const name = document.createElement('strong');
@@ -809,6 +853,7 @@ function renderPlaylist() {
   elements.playlistTotalTracks.textContent = String(progress.count);
   elements.startPlaylistRating.disabled = progress.count === 0;
   elements.startPlaylistRatingLabel.textContent = completed ? 'Переоценить плейлист' : 'Начать оценивание';
+  renderDiscScoreCards(elements.playlistDiscsSection, elements.playlistDiscsList, playlist, 'playlist');
   renderPlaylistRankedTracks(playlist, completed);
 }
 
@@ -906,7 +951,6 @@ function startPlaylistRating(randomOverride = null) {
   if (!state.currentPlaylist) return;
   const randomMode = Number(state.currentPlaylist.random);
   if (randomMode === 2 && randomOverride === null) {
-    if (elements.orderRandomCheckbox) elements.orderRandomCheckbox.checked = false;
     elements.orderChoiceModal.hidden = false;
     return;
   }
@@ -1076,6 +1120,12 @@ function openTrack(trackId) {
   state.playedThisListen = false;
   resetPlayer();
 
+  const disc = getPlaylistDiscForTrack(state.currentPlaylist, track.id);
+  if (elements.trackDiscLabel) {
+    elements.trackDiscLabel.hidden = !disc;
+    elements.trackDiscLabel.textContent = disc ? disc.name : '';
+  }
+
   const parts = splitArtistTitle(track.title);
   elements.trackTitle.textContent = parts.title;
   elements.trackArtist.textContent = parts.artist;
@@ -1184,6 +1234,7 @@ function renderResults() {
   elements.resultsBest.textContent = best ? formatScore(getScore(best.rating)) : '—';
   elements.resultsBestName.textContent = best ? best.track.title : 'Пока нет оценок';
   elements.resultsTrackCount.textContent = `${ratedTracks.length} из ${tracks.length} оценено`;
+  renderDiscScoreCards(elements.resultsDiscsSection, elements.resultsDiscsList, playlist, 'results');
 
   elements.resultsCriteria.replaceChildren();
   criteria.forEach((criterion) => {
@@ -1214,7 +1265,17 @@ function renderResults() {
     number.className = 'result-track-number';
     number.textContent = String(index + 1).padStart(2, '0');
     const cover = document.createElement('span');
-    setCover(cover, track.pfp, 'result-track-cover');
+    cover.className = `result-track-cover cover ${track.pfp ? '' : 'placeholder-cover'}`.trim();
+    if (track.pfp) {
+      const image = document.createElement('img');
+      image.src = track.pfp;
+      image.alt = '';
+      image.loading = 'eager';
+      image.decoding = 'async';
+      image.draggable = false;
+      image.onerror = () => { image.remove(); cover.classList.add('placeholder-cover'); };
+      cover.append(image);
+    }
     const nameWrap = document.createElement('span');
     nameWrap.className = 'result-track-name-wrap';
     const name = document.createElement('strong');
@@ -1296,12 +1357,20 @@ function parsePlaylistsFile(text) {
   }));
 
   const playlists = raw.map((playlist, index) => {
-    const trackIds = expandTrackIds(playlist.tracks);
+    const discs = (Array.isArray(playlist.discs) ? playlist.discs : []).map((disc, discIndex) => ({
+      id: String(disc.id || `disc_${discIndex + 1}`),
+      name: String(disc.name || `Диск ${discIndex + 1}`),
+      tracks: expandTrackIds(disc.tracks)
+    })).filter((disc) => disc.tracks.length);
+    const listedTrackIds = expandTrackIds(playlist.tracks);
+    const discTrackIds = discs.flatMap((disc) => disc.tracks);
+    const trackIds = [...new Set([...listedTrackIds, ...discTrackIds])];
     return {
       id: String(playlist.id || `playlist_${index + 1}`),
       name: String(playlist.name || `Плейлист ${index + 1}`),
       pfp: resolveAssetUrl('playlists', playlist.pfp),
       tracks: trackIds,
+      discs,
       random: [0, 1, 2].includes(Number(playlist.random)) ? Number(playlist.random) : 0,
       category: String(playlist.category || playlist.categoryId || 'uncategorized')
     };
@@ -1329,38 +1398,27 @@ function parsePlaylistsFile(text) {
   return { categories, playlists };
 }
 
-async function fetchFirstProjectFile(relativePaths, label) {
-  const failures = [];
-  for (const relativePath of relativePaths) {
-    try {
-      const response = await fetch(projectUrl(relativePath), { cache: 'no-store' });
-      if (response.ok) return { response, path: relativePath };
-      failures.push(`${relativePath}: HTTP ${response.status}`);
-    } catch (error) {
-      failures.push(`${relativePath}: ${error.message || 'ошибка сети'}`);
-    }
-  }
-  throw new Error(`Не удалось загрузить ${label}. Проверены пути: ${failures.join('; ')}`);
-}
-
 async function loadProjectFromSiblingFiles() {
-  // Browsers block fetch() from file://. Locally use start_matildatracks.bat,
-  // which starts Python's built-in HTTP server; GitHub Pages works directly.
+  // file:// cannot fetch sibling text/JSON files in Chromium due to browser security.
+  // start_matildatracks.bat serves this same folder on localhost without Node.js.
   if (location.protocol === 'file:') {
-    state.dataLoadMessage = 'Для локального запуска открой start_matildatracks.bat. На GitHub Pages сайт загружается автоматически.';
+    state.dataLoadMessage = 'Запусти start_matildatracks.bat: сайт сам прочитает файлы из этой папки.';
     if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoadMessage;
     if (elements.dataStatus) elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoadMessage}`;
     return false;
   }
 
   try {
-    const [tracksFile, playlistsFile] = await Promise.all([
-      fetchFirstProjectFile(['data/tracks.txt', 'tracks.txt'], 'tracks.txt'),
-      fetchFirstProjectFile(['playlists/playlists.json', 'playlists.json'], 'playlists.json')
+    const [tracksResponse, playlistsResponse] = await Promise.all([
+      fetch('./data/tracks.txt', { cache: 'no-store' }),
+      fetch('./playlists/playlists.json', { cache: 'no-store' })
     ]);
+    if (!tracksResponse.ok) throw new Error(`Не удалось открыть data/tracks.txt (HTTP ${tracksResponse.status}).`);
+    if (!playlistsResponse.ok) throw new Error(`Не удалось открыть playlists/playlists.json (HTTP ${playlistsResponse.status}).`);
+
     const [tracksSource, playlistsSource] = await Promise.all([
-      tracksFile.response.text(),
-      playlistsFile.response.text()
+      tracksResponse.text(),
+      playlistsResponse.text()
     ]);
     const tracks = parseTracksFile(tracksSource, {});
     const parsedPlaylists = parsePlaylistsFile(playlistsSource);
@@ -1378,7 +1436,7 @@ async function loadProjectFromSiblingFiles() {
     state.categories = parsedPlaylists.categories;
     state.texts = {};
     state.dataLoaded = true;
-    state.dataLoadMessage = `Каталог загружен · ${tracksFile.path} · ${playlistsFile.path}`;
+    state.dataLoadMessage = 'Каталог загружен из папки MatildaTracks';
     renderHome();
     renderPlaylists();
     return true;
@@ -1387,7 +1445,7 @@ async function loadProjectFromSiblingFiles() {
     state.dataLoadMessage = `Не удалось загрузить каталог: ${error.message}`;
     if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoadMessage;
     if (elements.dataStatus) elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoadMessage}`;
-    showError(`${state.dataLoadMessage} На устройстве запусти start_matildatracks.bat; на GitHub Pages проверь, что файлы опубликованы в корне сайта.`);
+    showError(`${state.dataLoadMessage} Проверь расположение файлов и запусти start_matildatracks.bat.`);
     return false;
   }
 }
@@ -1397,10 +1455,10 @@ async function loadTrackText(track) {
   if (!fileName) return '';
   if (Object.prototype.hasOwnProperty.call(state.texts, fileName)) return state.texts[fileName];
 
-  const cleanName = fileName.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/^\/?texts\//i, '').replace(/^\/+/, '');
+  const cleanName = fileName.replace(/\\/g, '/').replace(/^\/?texts\//i, '').replace(/^\/+/, '');
   if (!cleanName || cleanName.split('/').includes('..')) return '';
   try {
-    const response = await fetch(projectUrl(`texts/${encodeAssetPath(cleanName)}`), { cache: 'no-store' });
+    const response = await fetch(`./texts/${cleanName.split('/').map(encodeURIComponent).join('/')}`, { cache: 'no-store' });
     if (!response.ok) return '';
     const text = await response.text();
     state.texts[fileName] = text;
@@ -1408,177 +1466,6 @@ async function loadTrackText(track) {
   } catch {
     return '';
   }
-}
-
-function getMatildaStorageSnapshot() {
-  const storage = {};
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (key && key.startsWith(STORAGE_PREFIX)) storage[key] = localStorage.getItem(key);
-  }
-  // Ensure the currently supported keys are included even when not set yet.
-  for (const key of Object.values(STORAGE)) {
-    if (!(key in storage)) storage[key] = null;
-  }
-  return storage;
-}
-
-function getPersonalDataSummary() {
-  const rated = state.tracks.filter((track) => Boolean(state.ratings?.[track.id])).length;
-  const pink = state.tracks.filter((track) => state.ratings?.[track.id] && isPink(state.ratings[track.id])).length;
-  const plays = Object.values(state.localPlays || {}).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
-  return { rated, pink, plays };
-}
-
-function renderDataPage() {
-  const summary = getPersonalDataSummary();
-  if (elements.dataRatingsCount) elements.dataRatingsCount.textContent = String(summary.rated);
-  if (elements.dataPinkCount) elements.dataPinkCount.textContent = String(summary.pink);
-  if (elements.dataPlaysCount) elements.dataPlaysCount.textContent = formatCount(summary.plays);
-}
-
-function setDataStatus(message, kind = '') {
-  if (!elements.dataActionStatus) return;
-  elements.dataActionStatus.textContent = message;
-  elements.dataActionStatus.className = `data-action-status${kind ? ` is-${kind}` : ''}`;
-}
-
-function exportUserData() {
-  try {
-    const backup = {
-      app: 'MatildaTracks',
-      format: BACKUP_FORMAT,
-      version: BACKUP_VERSION,
-      exportedAt: new Date().toISOString(),
-      summary: getPersonalDataSummary(),
-      storage: getMatildaStorageSnapshot()
-    };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const date = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `MatildaTracks-backup-${date}.json`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1200);
-    setDataStatus('Резервная копия создана. Сохрани JSON-файл в надёжном месте.', 'success');
-  } catch (error) {
-    console.error('MatildaTracks export failed:', error);
-    setDataStatus('Не удалось создать резервную копию. Проверь доступность хранилища браузера.', 'error');
-  }
-}
-
-function validateBackup(backup) {
-  if (!backup || typeof backup !== 'object' || Array.isArray(backup)) throw new Error('Файл не является резервной копией MatildaTracks.');
-  if (backup.format !== BACKUP_FORMAT || Number(backup.version) !== BACKUP_VERSION) throw new Error('Неизвестный формат или версия резервной копии.');
-  if (!backup.storage || typeof backup.storage !== 'object' || Array.isArray(backup.storage)) throw new Error('В файле отсутствует раздел сохранённых данных.');
-
-  const entries = Object.entries(backup.storage);
-  if (entries.length > 200) throw new Error('В резервной копии слишком много элементов.');
-  let totalSize = 0;
-  const storage = {};
-  for (const [key, rawValue] of entries) {
-    if (!key.startsWith(STORAGE_PREFIX)) throw new Error(`Недопустимый ключ данных: ${key}`);
-    if (rawValue !== null && typeof rawValue !== 'string') throw new Error(`Некорректное значение для ${key}.`);
-    if (typeof rawValue === 'string') totalSize += rawValue.length;
-    storage[key] = rawValue;
-  }
-  if (totalSize > 15 * 1024 * 1024) throw new Error('Резервная копия слишком большая (максимум 15 МБ).');
-
-  const readStoredJson = (key) => {
-    if (!(key in storage) || storage[key] === null) return null;
-    try { return JSON.parse(storage[key]); }
-    catch { throw new Error(`Не удалось прочитать данные ${key}.`); }
-  };
-
-  const ratings = readStoredJson(STORAGE.ratings);
-  if (ratings !== null) {
-    if (!ratings || typeof ratings !== 'object' || Array.isArray(ratings)) throw new Error('Раздел оценок повреждён.');
-    for (const [trackId, rating] of Object.entries(ratings)) {
-      if (!trackId || !rating || typeof rating !== 'object' || Array.isArray(rating)) throw new Error('В резервной копии найдена некорректная оценка.');
-      for (const key of ['beat', 'lyrics', 'flow', 'vibe']) {
-        const value = Number(rating[key]);
-        if (!Number.isFinite(value) || value < 0 || value > 18) throw new Error(`Некорректная оценка ${key} у трека ${trackId}.`);
-      }
-    }
-  }
-
-  const plays = readStoredJson(STORAGE.plays);
-  if (plays !== null) {
-    if (!plays || typeof plays !== 'object' || Array.isArray(plays)) throw new Error('Раздел прослушиваний повреждён.');
-    for (const [trackId, value] of Object.entries(plays)) {
-      if (!trackId || !Number.isFinite(Number(value)) || Number(value) < 0) throw new Error('В резервной копии найдены некорректные прослушивания.');
-    }
-  }
-
-  const volume = readStoredJson(STORAGE.volume);
-  if (volume !== null && (!Number.isFinite(Number(volume)) || Number(volume) < 0 || Number(volume) > 1)) throw new Error('Некорректная настройка громкости.');
-  const pinkIntro = readStoredJson(STORAGE.pinkIntroDismissed);
-  if (pinkIntro !== null && typeof pinkIntro !== 'boolean') throw new Error('Некорректная настройка Pink-окна.');
-  return storage;
-}
-
-async function importUserData(file) {
-  if (!file) return;
-  if (file.size > 15 * 1024 * 1024) {
-    setDataStatus('Файл слишком большой. Максимальный размер — 15 МБ.', 'error');
-    return;
-  }
-
-  let importedStorage;
-  try {
-    const backup = JSON.parse(await file.text());
-    importedStorage = validateBackup(backup);
-  } catch (error) {
-    setDataStatus(error.message || 'Не удалось прочитать резервную копию.', 'error');
-    return;
-  }
-
-  const importedRatings = importedStorage[STORAGE.ratings] ? JSON.parse(importedStorage[STORAGE.ratings]) : {};
-  const importedPlays = importedStorage[STORAGE.plays] ? JSON.parse(importedStorage[STORAGE.plays]) : {};
-  const importedPink = Object.values(importedRatings).filter(isPink).length;
-  const importedPlayCount = Object.values(importedPlays).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
-  const confirmed = window.confirm(
-    `Импортировать резервную копию MatildaTracks?\n\n` +
-    `Оценок: ${Object.keys(importedRatings).length}\n` +
-    `Pink Tracks: ${importedPink}\n` +
-    `Локальных прослушиваний: ${formatCount(importedPlayCount)}\n\n` +
-    `Текущие сохранения MatildaTracks в этом браузере будут заменены.`
-  );
-  if (!confirmed) return;
-
-  const before = getMatildaStorageSnapshot();
-  try {
-    const existingKeys = [];
-    for (let index = 0; index < localStorage.length; index += 1) {
-      const key = localStorage.key(index);
-      if (key && key.startsWith(STORAGE_PREFIX)) existingKeys.push(key);
-    }
-    existingKeys.forEach((key) => localStorage.removeItem(key));
-    for (const [key, rawValue] of Object.entries(importedStorage)) {
-      if (rawValue !== null) localStorage.setItem(key, rawValue);
-    }
-  } catch (error) {
-    // Roll back to the old values if quota or browser policy blocks the import.
-    try {
-      for (let index = localStorage.length - 1; index >= 0; index -= 1) {
-        const key = localStorage.key(index);
-        if (key && key.startsWith(STORAGE_PREFIX)) localStorage.removeItem(key);
-      }
-      for (const [key, rawValue] of Object.entries(before)) {
-        if (rawValue !== null) localStorage.setItem(key, rawValue);
-      }
-    } catch (rollbackError) {
-      console.error('MatildaTracks import rollback failed:', rollbackError);
-    }
-    setDataStatus('Не удалось записать данные в браузер. Старые сохранения восстановлены, если это позволило хранилище.', 'error');
-    return;
-  }
-
-  setDataStatus('Данные импортированы. Обновляю сайт…', 'success');
-  window.setTimeout(() => window.location.reload(), 350);
 }
 
 function initPlayer() {
@@ -1679,20 +1566,16 @@ function init() {
   $('navPink').addEventListener('click', goPink);
   $('navStats').addEventListener('click', goStats);
   $('navRules').addEventListener('click', goRules);
-  $('navData').addEventListener('click', () => { leaveCurrentRatingSafely(); renderDataPage(); showView('data'); });
   $('homeEvaluateButton').addEventListener('click', goEvaluate);
   $('homePinkButton').addEventListener('click', goPink);
   $('homeStatsButton').addEventListener('click', goStats);
   $('homeRulesButton').addEventListener('click', goRules);
-  $('homeDataButton').addEventListener('click', () => { leaveCurrentRatingSafely(); renderDataPage(); showView('data'); });
 
   elements.startPlaylistRating.addEventListener('click', startPlaylistRating);
   elements.nextTrackButton.addEventListener('click', navigateQueue);
   elements.resultsRetakeButton.addEventListener('click', startPlaylistRating);
-  elements.orderStartButton.addEventListener('click', () => {
-    const randomOrder = Boolean(elements.orderRandomCheckbox.checked);
-    startPlaylistRating(randomOrder ? 1 : 0);
-  });
+  $('orderSequentialButton').addEventListener('click', () => startPlaylistRating(0));
+  $('orderRandomButton').addEventListener('click', () => startPlaylistRating(1));
   $('orderCancelButton').addEventListener('click', () => { elements.orderChoiceModal.hidden = true; });
   $('pinkIntroContinue').addEventListener('click', () => closePinkIntro(true));
   $('pinkIntroModal').addEventListener('click', (event) => { if (event.target === elements.pinkIntroModal) closePinkIntro(false); });
@@ -1714,14 +1597,6 @@ function init() {
       if (!elements.pinkIntroModal.hidden) closePinkIntro(false);
       if (!elements.orderChoiceModal.hidden) elements.orderChoiceModal.hidden = true;
     }
-  });
-
-  elements.exportUserDataButton?.addEventListener('click', exportUserData);
-  elements.importUserDataButton?.addEventListener('click', () => elements.importUserDataFile?.click());
-  elements.importUserDataFile?.addEventListener('change', async (event) => {
-    const file = event.target.files?.[0];
-    await importUserData(file);
-    event.target.value = '';
   });
 
   initPlayer();

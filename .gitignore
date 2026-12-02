@@ -1,2 +1,5 @@
 # Local Genius API credential: keep out of public repositories
 /genius_config.json
+audio/*.miss
+audio/*.part
+audio/*.tmp
