@@ -3005,75 +3005,248 @@ body { font-size: 15px; }
   }
 }
 
-/* MatildaTracks — disc scoring cards */
-.disc-scores-section {
-  width: min(100%, 1160px);
-  margin: 20px auto 24px;
-  padding: clamp(15px, 2vw, 22px);
-  border: 1px solid rgba(255,255,255,.105);
-  border-radius: 21px;
-  background: linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.018));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.075), 0 13px 34px rgba(0,0,0,.13);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
+/* v2.0.6 — rating context, disc progress and reliable custom audio controls */
+#trackView .rating-context {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 13px;
 }
-.disc-scores-section[hidden] { display: none !important; }
-.disc-scores-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 15px; }
-.disc-scores-heading .eyebrow { margin: 0 0 5px; color: #c28eab; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
-.disc-scores-heading h2 { margin: 0; color: #f4eff6; font-size: clamp(20px, 2vw, 25px); font-weight: 800; letter-spacing: -.035em; }
-.disc-scores-heading p:not(.eyebrow) { margin: 5px 0 0; color: #a9a1af; font-size: 13px; line-height: 1.45; }
-.disc-scores-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 11px; }
-.disc-score-card {
-  min-width: 0;
-  padding: 15px 16px 13px;
-  border: 1px solid rgba(255,255,255,.09);
-  border-radius: 16px;
-  background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.055);
-}
-.disc-score-card.is-complete { border-color: rgba(232,155,196,.2); background: linear-gradient(145deg, rgba(232,155,196,.075), rgba(255,255,255,.02) 72%); }
-.disc-score-card.has-pink { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 0 22px rgba(215,126,174,.065); }
-.disc-score-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
-.disc-score-identity { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.disc-score-index { color: #a99baa; font-size: 9px; font-weight: 850; letter-spacing: .13em; }
-.disc-score-identity h3 { margin: 0; overflow-wrap: anywhere; color: #f2edf5; font-size: 16px; font-weight: 780; line-height: 1.2; }
-.disc-score-value { display: flex; flex: 0 0 auto; align-items: baseline; gap: 3px; white-space: nowrap; }
-.disc-score-value strong { color: #f5eff7; font-size: clamp(25px, 2.5vw, 31px); font-weight: 850; line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
-.disc-score-value small { color: #a9a0ae; font-size: 10px; font-weight: 700; }
-.disc-score-value.is-pink strong { color: #f0aed0; text-shadow: 0 0 17px rgba(232,155,196,.2); }
-.disc-score-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 15px; color: #aaa2b0; font-size: 11px; }
-.disc-score-meta strong { color: #d7d0dc; font-size: 11px; font-variant-numeric: tabular-nums; }
-.disc-score-progress { height: 6px; margin-top: 7px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.075); }
-.disc-score-progress span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c879a4, #eda9cc); box-shadow: 0 0 10px rgba(232,155,196,.2); transition: width .22s ease; }
-.disc-score-card.has-pink .disc-score-progress span { background: linear-gradient(90deg, #d77aaa, #f3b2d3); }
-.disc-score-foot { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin-top: 10px; color: #918a98; font-size: 11px; font-weight: 650; }
-.disc-score-pink-count { color: #99919f; }
-.disc-score-pink-count.is-pink { color: #e7a0c4; }
-.track-disc-label {
+#trackView .rating-exit-button {
   display: inline-flex;
-  align-self: center;
-  max-width: 100%;
-  margin: 0 auto 10px;
-  padding: 6px 12px;
-  overflow: hidden;
-  border: 1px solid rgba(232,155,196,.24);
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255,255,255,.13);
   border-radius: 999px;
-  background: rgba(232,155,196,.09);
-  color: #edb4d0;
-  font-size: 10px;
+  color: #eee8f0;
+  background: linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.035));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.09),0 5px 16px rgba(0,0,0,.1);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background .16s ease,border-color .16s ease,transform .16s ease;
+}
+#trackView .rating-exit-button:hover {
+  border-color: rgba(232,155,196,.3);
+  background: rgba(232,155,196,.1);
+  transform: translateY(-1px);
+}
+#trackView .rating-exit-button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#trackView .track-side-card { position: relative; isolation: isolate; }
+#trackView .track-progress-overview {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: 9px;
+  margin: 0 0 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,.095);
+  border-radius: 15px;
+  background: linear-gradient(145deg,rgba(255,255,255,.065),rgba(255,255,255,.022));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.075);
+}
+#trackView .track-progress-item { min-width: 0; }
+#trackView .track-progress-label { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+#trackView .track-progress-label span { overflow:hidden; color:#aaa0af; font-size:9px; font-weight:800; letter-spacing:.09em; text-overflow:ellipsis; white-space:nowrap; }
+#trackView .track-progress-label strong { color:#eee7f0; font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; }
+#trackView .track-progress-track { width:100%; height:5px; overflow:hidden; border-radius:999px; background:rgba(255,255,255,.1); box-shadow:inset 0 1px 2px rgba(0,0,0,.18); }
+#trackView .track-progress-track > span { display:block; width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,#c779a4,#f0b5d3); box-shadow:0 0 8px rgba(227,139,184,.22); transition:width .2s ease; }
+#trackView .track-progress-item small { display:block; margin-top:5px; color:#928a99; font-size:10px; font-weight:600; font-variant-numeric:tabular-nums; }
+#trackView .track-disc-progress[hidden] { display:none !important; }
+#trackView .track-disc-label {
+  display:inline-flex;
+  align-self:center;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  max-width:100%;
+  margin:0 auto 1px;
+  padding:6px 12px;
+  overflow:hidden;
+  border:1px solid rgba(230,151,192,.22);
+  border-radius:999px;
+  color:#edbed6;
+  background:rgba(218,132,174,.09);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07);
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.025em;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#trackView .track-disc-label[hidden] { display:none !important; }
+
+/* Keep interactive player elements above glass layers and make the seek target easy to grab. */
+#trackView .custom-player,
+#trackView .player-main-row,
+#trackView .player-track-area,
+#trackView .player-bottom-row,
+#trackView .play-button,
+#trackView .volume-control { position:relative; z-index:2; pointer-events:auto; }
+#trackView .play-button { touch-action:manipulation; }
+#trackView .play-button svg { pointer-events:none; }
+#trackView .play-button.is-playing { background:linear-gradient(145deg,#f7d4e6,#dc8fb9); box-shadow:0 5px 17px rgba(215,127,174,.32),inset 0 1px 0 rgba(255,255,255,.6); }
+#trackView .player-track-area { flex:1 1 auto; }
+#trackView .player-seek {
+  position:relative;
+  z-index:4;
+  width:100%;
+  height:24px !important;
+  min-height:24px;
+  margin:0;
+  padding:0;
+  appearance:none;
+  -webkit-appearance:none;
+  border:0;
+  border-radius:0;
+  outline:none;
+  background:transparent !important;
+  cursor:pointer;
+  pointer-events:auto !important;
+  touch-action:pan-y;
+}
+#trackView .player-seek:disabled { cursor:not-allowed; opacity:.42; }
+#trackView .player-seek::-webkit-slider-runnable-track {
+  height:5px;
+  border-radius:999px;
+  background:linear-gradient(90deg,#df8fb8 var(--seek-fill,0%),rgba(255,255,255,.17) var(--seek-fill,0%));
+}
+#trackView .player-seek::-moz-range-track {
+  height:5px;
+  border-radius:999px;
+  background:linear-gradient(90deg,#df8fb8 var(--seek-fill,0%),rgba(255,255,255,.17) var(--seek-fill,0%));
+}
+#trackView .player-seek::-webkit-slider-thumb {
+  width:12px;
+  height:12px;
+  margin-top:-3.5px;
+  appearance:none;
+  -webkit-appearance:none;
+  border:2px solid #f8d8e9;
+  border-radius:50%;
+  background:#d77fae;
+  box-shadow:0 0 0 4px rgba(225,139,184,.16),0 1px 5px rgba(0,0,0,.3);
+}
+#trackView .player-seek::-moz-range-thumb {
+  width:9px;
+  height:9px;
+  border:2px solid #f8d8e9;
+  border-radius:50%;
+  background:#d77fae;
+  box-shadow:0 0 0 4px rgba(225,139,184,.16),0 1px 5px rgba(0,0,0,.3);
+}
+#trackView .player-time-row { pointer-events:none; }
+@media (max-width:760px) {
+  #trackView .track-progress-overview { grid-template-columns:minmax(0,1fr); gap:8px; padding:10px 11px; }
+  #trackView .rating-context { margin-bottom:10px; }
+  #trackView .rating-exit-button { min-height:38px; padding:7px 12px; }
+}
+
+
+/* v2.1.2 — reliable play/pause icon, smooth seek preview and clearer disc progress */
+#trackView .play-button #playIcon[hidden],
+#trackView .play-button #pauseIcon[hidden] {
+  display: none !important;
+}
+#trackView .play-button #playIcon:not([hidden]),
+#trackView .play-button #pauseIcon:not([hidden]) {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+#trackView .play-button svg {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+}
+#trackView .player-seek {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#trackView .player-seek:active { cursor: grabbing; }
+#trackView .player-seek::-webkit-slider-thumb { transition: box-shadow .12s ease, transform .12s ease; }
+#trackView .player-seek:active::-webkit-slider-thumb { transform: scale(1.12); }
+#trackView .track-progress-overview {
+  gap: 12px;
+  padding: 12px 13px;
+  margin-bottom: 5px;
+}
+#trackView .track-progress-label span { font-size: 10px; }
+#trackView .track-progress-label strong { font-size: 16px; }
+#trackView .track-progress-track { height: 7px; }
+#trackView .track-progress-item small { font-size: 11px; }
+#trackView .track-disc-label {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 38px;
+  margin: 5px auto 10px;
+  padding: 8px 18px;
+  border: 1px solid rgba(238,153,196,.38);
+  border-radius: 14px;
+  color: #ffe0ef;
+  background: linear-gradient(135deg,rgba(226,133,180,.2),rgba(255,255,255,.07));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.13),0 5px 20px rgba(205,105,159,.13);
+  font-size: clamp(15px,1.35vw,19px);
   font-weight: 850;
-  letter-spacing: .09em;
+  letter-spacing: .01em;
+  line-height: 1.2;
+  text-align: center;
   text-overflow: ellipsis;
-  text-transform: uppercase;
   white-space: nowrap;
 }
-.track-disc-label[hidden] { display: none !important; }
-.results-disc-scores-section { margin-top: 20px; }
+#trackView .track-disc-label[hidden] { display: none !important; }
+@media (max-width:760px) {
+  #trackView .track-disc-label { min-height: 36px; margin: 5px auto 9px; padding: 8px 15px; font-size: 16px; }
+  #trackView .track-progress-label strong { font-size: 15px; }
+}
 
-@media (max-width: 700px) {
-  .disc-scores-section { margin: 14px 0 18px; padding: 13px; border-radius: 17px; }
-  .disc-scores-heading { margin-bottom: 12px; }
-  .disc-scores-heading p:not(.eyebrow) { font-size: 12px; }
-  .disc-scores-grid { grid-template-columns: minmax(0,1fr); gap: 8px; }
-  .disc-score-card { padding: 13px; }
+
+/* v2.1.2 — visible play/pause state, single-commit seek and prominent disc badge */
+#trackView .play-button #playIcon[hidden],
+#trackView .play-button #pauseIcon[hidden] { display:none !important; }
+#trackView .play-button #playIcon:not([hidden]),
+#trackView .play-button #pauseIcon:not([hidden]) {
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+}
+#trackView .play-button svg { width:22px; height:22px; pointer-events:none; }
+#trackView .player-seek { cursor:grab; user-select:none; -webkit-user-select:none; }
+#trackView .player-seek:active { cursor:grabbing; }
+#trackView .track-progress-overview { gap:13px; padding:13px 14px; margin-bottom:7px; }
+#trackView .track-progress-label span { font-size:11px; }
+#trackView .track-progress-label strong { font-size:17px; }
+#trackView .track-progress-track { height:8px; }
+#trackView .track-progress-item small { margin-top:6px; font-size:11px; }
+#trackView .track-disc-label {
+  display:flex;
+  width:fit-content;
+  max-width:100%;
+  min-height:42px;
+  margin:7px auto 12px;
+  padding:10px 21px;
+  border:1px solid rgba(238,153,196,.46);
+  border-radius:15px;
+  color:#ffe7f2;
+  background:linear-gradient(135deg,rgba(228,132,180,.25),rgba(255,255,255,.075));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.17),0 6px 22px rgba(205,105,159,.18);
+  font-size:clamp(16px,1.45vw,20px);
+  font-weight:850;
+  letter-spacing:.015em;
+  line-height:1.2;
+  text-align:center;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#trackView .track-disc-label[hidden] { display:none !important; }
+@media (max-width:760px) {
+  #trackView .track-disc-label { min-height:40px; margin:6px auto 10px; padding:9px 17px; font-size:17px; }
+  #trackView .track-progress-label strong { font-size:16px; }
 }

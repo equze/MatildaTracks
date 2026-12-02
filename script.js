@@ -6,25 +6,9 @@ const STORAGE = {
   ratings: 'matildaTracksRatingsV2',
   plays: 'matildaTracksLocalPlaysV2',
   volume: 'matildaTracksVolumeV1',
-  pinkIntroDismissed: 'matildaTracksPinkIntroDismissedV1'
+  pinkIntroDismissed: 'matildaTracksPinkIntroDismissedV1',
+  ratingSession: 'matildaTracksRatingSessionV1'
 };
-
-const DEMO_TRACKS = [
-  { id: '1', title: 'Demo Artist - Night Drive', pfp: '1.webp', text: '1.txt', plays: 32000, audio: './audio/1.mp3' },
-  { id: '2', title: 'Sample Duo - Pink Sky', pfp: '2.webp', text: '2.txt', plays: 1210000, audio: './audio/2.mp3' },
-  { id: '3', title: 'Another Artist - Empty Fields', pfp: '', text: '', plays: 850, audio: './audio/3.mp3' }
-];
-
-const DEMO_CATEGORIES = [
-  { id: 'albums', name: 'Альбомы', pfp: '', description: 'Полные альбомы и авторские релизы' },
-  { id: 'compilations', name: 'Сборники', pfp: '', description: 'Треки, собранные в одну подборку' }
-];
-
-const DEMO_PLAYLISTS = [
-  { id: 'playlist_1', name: 'Example Playlist', pfp: '', tracks: ['1', '2', '3'], random: 0, category: 'albums' },
-  { id: 'playlist_2', name: 'Pink Selection', pfp: '', tracks: ['2', '1'], random: 1, category: 'compilations' },
-  { id: 'playlist_3', name: 'Night Drive Repeat', pfp: '', tracks: ['1', '3'], random: 2, category: 'compilations' }
-];
 
 function safeRead(key, fallback) {
   try {
@@ -47,9 +31,9 @@ function safeWrite(key, value) {
 const state = {
   // Каталог читается напрямую из соседних data/tracks.txt и playlists/playlists.json.
   // localStorage используется только для оценок, локальных прослушиваний и настроек.
-  tracks: DEMO_TRACKS,
-  playlists: DEMO_PLAYLISTS.map((playlist) => ({ ...playlist, tracks: expandTrackIds(playlist.tracks) })),
-  categories: DEMO_CATEGORIES,
+  tracks: [],
+  playlists: [],
+  categories: [],
   currentCategoryId: null,
   pendingPinkCriterion: null,
   texts: {},
@@ -60,9 +44,15 @@ const state = {
   ratingQueue: [],
   ratingIndex: 0,
   ratingDirty: false,
+  ratingScoreTouched: false,
+  ratingSession: safeRead(STORAGE.ratingSession, null),
+  ratingMode: 'normal',
+  ratingCompletedIds: [],
+  pendingRatingMode: null,
+  isSeeking: false,
   playedThisListen: false,
   dataLoaded: false,
-  dataLoadMessage: '',
+  dataLoadMessage: 'Загрузка каталога…',
   volume: Math.max(0, Math.min(1, Number(safeRead(STORAGE.volume, 0.8))))
 };
 
@@ -85,6 +75,14 @@ const elements = {
   evaluateHeading: $('evaluateHeading'),
   evaluateDescription: $('evaluateDescription'),
   orderChoiceModal: $('orderChoiceModal'),
+  orderStartButton: $('orderStartButton'),
+  ratingModeModal: $('ratingModeModal'),
+  ratingModeDescription: $('ratingModeDescription'),
+  ratingModeAllButton: $('ratingModeAllButton'),
+  ratingModeNewButton: $('ratingModeNewButton'),
+  ratingModeNewCount: $('ratingModeNewCount'),
+  ratingModeCancelButton: $('ratingModeCancelButton'),
+  orderRandomCheckbox: $('orderRandomCheckbox'),
   pinkIntroModal: $('pinkIntroModal'),
   pinkIntroDontShow: $('pinkIntroDontShow'),
   playlistCount: $('playlistCount'),
@@ -100,12 +98,20 @@ const elements = {
   progressPercent: $('progressPercent'),
   progressFill: $('progressFill'),
   playlistTotalTracks: $('playlistTotalTracks'),
-  playlistDiscsSection: $('playlistDiscsSection'),
-  playlistDiscsList: $('playlistDiscsList'),
   playlistRankingSection: $('playlistRankingSection'),
   playlistRankedTracks: $('playlistRankedTracks'),
-  trackDiscLabel: $('trackDiscLabel'),
   trackCover: $('trackCover'),
+  trackDiscLabel: $('trackDiscLabel'),
+  trackPlaylistProgressText: $('trackPlaylistProgressText'),
+  trackPlaylistProgressFill: $('trackPlaylistProgressFill'),
+  trackPlaylistProgressCount: $('trackPlaylistProgressCount'),
+  trackDiscProgressItem: $('trackDiscProgressItem'),
+  trackDiscProgressName: $('trackDiscProgressName'),
+  trackDiscProgressText: $('trackDiscProgressText'),
+  trackDiscProgressFill: $('trackDiscProgressFill'),
+  trackDiscProgressCount: $('trackDiscProgressCount'),
+  exitRatingButton: $('exitRatingButton'),
+  resumeRatingHint: $('resumeRatingHint'),
   trackTitle: $('trackTitle'),
   trackArtist: $('trackArtist'),
   trackPlays: $('trackPlays'),
@@ -147,8 +153,6 @@ const elements = {
   resultsBestName: $('resultsBestName'),
   resultsCriteria: $('resultsCriteria'),
   resultsTrackCount: $('resultsTrackCount'),
-  resultsDiscsSection: $('resultsDiscsSection'),
-  resultsDiscsList: $('resultsDiscsList'),
   resultsTrackList: $('resultsTrackList'),
   resultsRetakeButton: $('resultsRetakeButton'),
   resultsBackButton: $('resultsBackButton'),
@@ -329,119 +333,129 @@ function expandTrackIds(value) {
   return result;
 }
 
-function getPlaylistDiscs(playlist) {
-  if (!Array.isArray(playlist?.discs) || !playlist.discs.length) return [];
-  const discs = playlist.discs.map((disc, index) => ({
-    id: String(disc.id || `disc_${index + 1}`),
-    name: String(disc.name || `Диск ${index + 1}`),
-    tracks: expandTrackIds(disc.tracks)
-  })).filter((disc) => disc.tracks.length);
-
-  // If the playlist has tracks that are not assigned to a named disc,
-  // keep them visible as a separate group instead of losing them.
-  const assigned = new Set(discs.flatMap((disc) => disc.tracks));
-  const unassigned = expandTrackIds(playlist.tracks).filter((id) => !assigned.has(id));
-  if (unassigned.length) discs.push({ id: 'disc_unassigned', name: 'Без диска', tracks: unassigned });
-  return discs;
-}
-
-function getPlaylistDiscForTrack(playlist, trackId) {
-  return getPlaylistDiscs(playlist).find((disc) => disc.tracks.includes(String(trackId))) || null;
-}
-
-function getDiscProgress(disc) {
-  const tracks = [...new Set(expandTrackIds(disc?.tracks))].map(getTrack).filter(Boolean);
-  const rated = tracks.filter((track) => Boolean(state.ratings[track.id]));
-  const total = rated.reduce((sum, track) => sum + getScore(state.ratings[track.id]), 0);
-  return {
-    count: tracks.length,
-    rated: rated.length,
-    percent: tracks.length ? (rated.length / tracks.length) * 100 : 0,
-    average: rated.length ? total / rated.length : null,
-    pinkCount: rated.filter((track) => isPink(state.ratings[track.id])).length,
-    complete: tracks.length > 0 && rated.length === tracks.length
-  };
-}
-
 function getPlaylistTracks(playlist) {
-  const playlistIds = expandTrackIds(playlist?.tracks);
-  const discIds = getPlaylistDiscs(playlist).flatMap((disc) => disc.tracks);
-  const uniqueIds = [...new Set([...playlistIds, ...discIds])];
-  return uniqueIds.map(getTrack).filter(Boolean);
+  return expandTrackIds(playlist.tracks).map(getTrack).filter(Boolean);
 }
 
 function getPlaylistProgress(playlist) {
   const playlistTracks = getPlaylistTracks(playlist);
-  const rated = playlistTracks.filter((track) => state.ratings[track.id]);
+  const playlistIds = [...new Set(playlistTracks.map((track) => String(track.id)))];
+  const activeSession = state.ratingSession && state.ratingSession.playlistId === playlist.id
+    ? state.ratingSession
+    : null;
+
+  // During a full retake, old saved ratings remain visible on the sliders,
+  // but they must not make the new pass look 100% complete.
+  const completedThisPass = activeSession?.mode === 'full'
+    ? new Set((activeSession.completedIds || []).map(String))
+    : null;
+  const rated = playlistTracks.filter((track) => completedThisPass
+    ? completedThisPass.has(String(track.id))
+    : Boolean(state.ratings[track.id]));
   const pinkCount = rated.filter((track) => isPink(state.ratings[track.id])).length;
   const total = rated.reduce((sum, track) => sum + getScore(state.ratings[track.id]), 0);
   return {
-    count: playlistTracks.length,
-    rated: rated.length,
-    percent: playlistTracks.length ? (rated.length / playlistTracks.length) * 100 : 0,
+    count: playlistIds.length,
+    rated: Math.min(playlistIds.length, new Set(rated.map((track) => String(track.id))).size),
+    percent: playlistIds.length ? (Math.min(playlistIds.length, new Set(rated.map((track) => String(track.id))).size) / playlistIds.length) * 100 : 0,
     average: rated.length ? total / rated.length : null,
     pinkCount
   };
 }
 
-function renderDiscScoreCards(section, list, playlist, variant = 'playlist') {
-  if (!section || !list) return;
-  const discs = getPlaylistDiscs(playlist);
-  section.hidden = discs.length === 0;
-  list.replaceChildren();
-  if (!discs.length) return;
+function getDiscForTrack(playlist, trackId) {
+  if (!playlist || !Array.isArray(playlist.discs)) return null;
+  const id = String(trackId);
+  return playlist.discs.find((disc) => disc.tracks.includes(id)) || null;
+}
 
-  discs.forEach((disc, index) => {
-    const progress = getDiscProgress(disc);
-    const card = document.createElement('article');
-    card.className = `disc-score-card${progress.complete ? ' is-complete' : ''}${progress.pinkCount ? ' has-pink' : ''}${variant === 'results' ? ' is-result-disc' : ''}`;
+function getRatedProgressForIds(ids) {
+  const uniqueIds = [...new Set((ids || []).map(String))].filter((id) => Boolean(getTrack(id)));
+  const activeSession = state.ratingSession && state.currentPlaylist
+    && state.ratingSession.playlistId === state.currentPlaylist.id
+    ? state.ratingSession
+    : null;
+  let rated;
+  if (activeSession?.mode === 'full') {
+    const completed = new Set((activeSession.completedIds || []).map(String));
+    rated = uniqueIds.filter((id) => completed.has(id)).length;
+    if (state.currentTrack && state.ratingDirty && state.ratingScoreTouched
+      && uniqueIds.includes(String(state.currentTrack.id)) && !completed.has(String(state.currentTrack.id))) {
+      rated += 1;
+    }
+  } else {
+    rated = uniqueIds.filter((id) => Boolean(state.ratings[id])).length;
+    if (state.currentTrack && state.ratingDirty && state.ratingScoreTouched
+      && uniqueIds.includes(String(state.currentTrack.id)) && !state.ratings[state.currentTrack.id]) {
+      rated += 1;
+    }
+  }
+  const total = uniqueIds.length;
+  return { rated, total, percent: total ? Math.round((rated / total) * 100) : 0 };
+}
 
-    const head = document.createElement('div');
-    head.className = 'disc-score-card-head';
-    const identity = document.createElement('div');
-    identity.className = 'disc-score-identity';
-    const eyebrow = document.createElement('span');
-    eyebrow.className = 'disc-score-index';
-    eyebrow.textContent = `DISC ${String(index + 1).padStart(2, '0')}`;
-    const name = document.createElement('h3');
-    name.textContent = disc.name;
-    identity.append(eyebrow, name);
+function updateTrackProgressIndicators(track = state.currentTrack) {
+  if (!track || !state.currentPlaylist) return;
+  const playlistProgress = getRatedProgressForIds(state.currentPlaylist.tracks);
+  elements.trackPlaylistProgressText.textContent = `${playlistProgress.percent}%`;
+  elements.trackPlaylistProgressCount.textContent = `${playlistProgress.rated} из ${playlistProgress.total} треков`;
+  elements.trackPlaylistProgressFill.style.width = `${playlistProgress.percent}%`;
 
-    const scoreWrap = document.createElement('div');
-    scoreWrap.className = `disc-score-value${progress.pinkCount ? ' is-pink' : ''}`;
-    const score = document.createElement('strong');
-    score.textContent = progress.average === null ? '—' : formatScore(progress.average);
-    const maximum = document.createElement('small');
-    maximum.textContent = '/ 72';
-    scoreWrap.append(score, maximum);
-    head.append(identity, scoreWrap);
+  const disc = getDiscForTrack(state.currentPlaylist, track.id);
+  elements.trackDiscLabel.hidden = !disc;
+  elements.trackDiscProgressItem.hidden = !disc;
+  if (disc) {
+    elements.trackDiscLabel.textContent = disc.name;
+    const discProgress = getRatedProgressForIds(disc.tracks);
+    elements.trackDiscProgressName.textContent = disc.name.toLocaleUpperCase('ru');
+    elements.trackDiscProgressText.textContent = `${discProgress.percent}%`;
+    elements.trackDiscProgressCount.textContent = `${discProgress.rated} из ${discProgress.total} треков`;
+    elements.trackDiscProgressFill.style.width = `${discProgress.percent}%`;
+  }
+}
 
-    const meta = document.createElement('div');
-    meta.className = 'disc-score-meta';
-    const ratedText = document.createElement('span');
-    ratedText.textContent = progress.complete ? 'Диск оценён полностью' : `${progress.rated} из ${progress.count} треков оценено`;
-    const percent = document.createElement('strong');
-    percent.textContent = `${Math.round(progress.percent)}%`;
-    meta.append(ratedText, percent);
+function saveRatingSession() {
+  if (!state.currentPlaylist || !state.ratingQueue.length) return;
+  const session = {
+    playlistId: state.currentPlaylist.id,
+    queue: [...state.ratingQueue],
+    index: state.ratingIndex,
+    mode: state.ratingMode || 'normal',
+    completedIds: [...new Set((state.ratingCompletedIds || []).map(String))],
+    draftTrackId: state.ratingDirty && state.currentTrack ? state.currentTrack.id : null,
+    draft: state.ratingDirty ? readRatingControls() : null,
+    draftScoreTouched: state.ratingDirty && state.ratingScoreTouched
+  };
+  state.ratingSession = session;
+  safeWrite(STORAGE.ratingSession, session);
+  if (elements.resumeRatingHint && state.currentPlaylist) {
+    elements.resumeRatingHint.hidden = false;
+    elements.resumeRatingHint.textContent = `Сохранён прогресс: трек ${Math.min(state.ratingIndex + 1, state.ratingQueue.length)} из ${state.ratingQueue.length}. Можно продолжить с этого места.`;
+  }
+}
 
-    const bar = document.createElement('div');
-    bar.className = 'disc-score-progress';
-    const fill = document.createElement('span');
-    fill.style.width = `${Math.min(100, Math.max(0, progress.percent))}%`;
-    bar.append(fill);
+function clearRatingSession() {
+  state.ratingSession = null;
+  state.ratingCompletedIds = [];
+  state.ratingMode = 'normal';
+  state.pendingRatingMode = null;
+  try { localStorage.removeItem(STORAGE.ratingSession); } catch { /* ignore storage errors */ }
+}
 
-    const foot = document.createElement('div');
-    foot.className = 'disc-score-foot';
-    const count = document.createElement('span');
-    count.textContent = `${progress.count} ${pluralize(progress.count, 'трек', 'трека', 'треков')}`;
-    const pink = document.createElement('span');
-    pink.className = progress.pinkCount ? 'disc-score-pink-count is-pink' : 'disc-score-pink-count';
-    pink.textContent = `${progress.pinkCount} Pink`;
-    foot.append(count, pink);
+function getResumableSession(playlist) {
+  const session = state.ratingSession;
+  if (!session || !playlist || session.playlistId !== playlist.id || !Array.isArray(session.queue)) return null;
+  const playlistIds = new Set(getPlaylistTracks(playlist).map((track) => track.id));
+  const queue = session.queue.map(String).filter((id) => playlistIds.has(id));
+  if (!queue.length || Number(session.index) >= queue.length) return null;
+  return { ...session, queue, index: Math.max(0, Number(session.index) || 0), mode: session.mode || 'normal', completedIds: Array.isArray(session.completedIds) ? session.completedIds.map(String) : [] };
+}
 
-    card.append(head, meta, bar, foot);
-    list.append(card);
-  });
+function updateResumeHint(playlist) {
+  if (!elements.resumeRatingHint) return;
+  const session = getResumableSession(playlist);
+  elements.resumeRatingHint.hidden = !session;
+  if (session) elements.resumeRatingHint.textContent = `Сохранён прогресс: трек ${session.index + 1} из ${session.queue.length}. Нажми «Продолжить оценивание», чтобы вернуться.`;
 }
 
 function renderPlaylists() {
@@ -452,7 +466,7 @@ function renderPlaylists() {
   elements.evaluateHeading.textContent = 'Выбери категорию';
   elements.evaluateDescription.textContent = 'Сначала выбери раздел, затем открой нужный плейлист.';
   elements.playlistCount.textContent = `${state.categories.length} ${pluralize(state.categories.length, 'категория', 'категории', 'категорий')}`;
-  elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoaded ? 'Каталог загружен из папки MatildaTracks' : (state.dataLoadMessage || 'Демонстрационные данные')}`;
+  elements.dataStatus.replaceChildren(Object.assign(document.createElement('span'), { className: 'status-dot' }), document.createTextNode(state.dataLoadMessage || (state.dataLoaded ? 'Каталог загружен' : 'Каталог не загружен')));
   renderCategoryCards();
 }
 
@@ -608,9 +622,9 @@ function renderHome() {
   if (elements.homeTrackTotal) elements.homeTrackTotal.textContent = String(state.tracks.length);
   if (elements.homeRatedTotal) elements.homeRatedTotal.textContent = String(rated.length);
   if (elements.homePinkTotal) elements.homePinkTotal.textContent = String(pink.length);
-  if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoaded
-    ? 'Каталог автоматически загружен из папки проекта'
-    : (state.dataLoadMessage || 'Демонстрационные данные');
+  if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoadMessage || (state.dataLoaded
+    ? 'Каталог загружен'
+    : 'Каталог не загружен');
 }
 
 function makeCoverNode(track, className = 'stats-track-cover') {
@@ -852,8 +866,9 @@ function renderPlaylist() {
   elements.progressFill.style.width = percent >= 99.999 ? '100%' : `${percent}%`;
   elements.playlistTotalTracks.textContent = String(progress.count);
   elements.startPlaylistRating.disabled = progress.count === 0;
-  elements.startPlaylistRatingLabel.textContent = completed ? 'Переоценить плейлист' : 'Начать оценивание';
-  renderDiscScoreCards(elements.playlistDiscsSection, elements.playlistDiscsList, playlist, 'playlist');
+  const resumableSession = getResumableSession(playlist);
+  elements.startPlaylistRatingLabel.textContent = resumableSession ? 'Продолжить' : (completed ? 'Переоценить плейлист' : 'Начать оценивание');
+  updateResumeHint(playlist);
   renderPlaylistRankedTracks(playlist, completed);
 }
 
@@ -940,31 +955,106 @@ function shuffle(items) {
   return result;
 }
 
-function buildRatingQueue(playlist, randomOverride = null) {
-  let tracks = getPlaylistTracks(playlist).map((track) => track.id);
+function buildRatingQueue(playlist, randomOverride = null, scope = 'normal') {
+  let tracks = getPlaylistTracks(playlist).map((track) => String(track.id));
+  if (scope === 'new') tracks = tracks.filter((id) => !state.ratings[id]);
   const mode = randomOverride === null ? Number(playlist.random) : Number(randomOverride);
   if (mode === 1) tracks = shuffle(tracks);
   return tracks;
 }
 
-function startPlaylistRating(randomOverride = null) {
+function resumePlaylistRating(session) {
+  if (!session) return false;
+  state.ratingQueue = session.queue;
+  state.ratingIndex = session.index;
+  state.ratingMode = session.mode || 'normal';
+  state.ratingCompletedIds = [...(session.completedIds || [])];
+  state.ratingDirty = false;
+  state.ratingScoreTouched = false;
+  elements.orderChoiceModal.hidden = true;
+  elements.ratingModeModal.hidden = true;
+  openQueuedTrack(
+    session.draftTrackId === session.queue[session.index] ? session.draft : null,
+    session.draftTrackId === session.queue[session.index] && Boolean(session.draftScoreTouched)
+  );
+  return true;
+}
+
+function showRatingModeChoice() {
   if (!state.currentPlaylist) return;
-  const randomMode = Number(state.currentPlaylist.random);
-  if (randomMode === 2 && randomOverride === null) {
-    elements.orderChoiceModal.hidden = false;
+  const ids = [...new Set(getPlaylistTracks(state.currentPlaylist).map((track) => String(track.id)))];
+  const ratedCount = ids.filter((id) => Boolean(state.ratings[id])).length;
+  const newCount = ids.length - ratedCount;
+  const modeTitle = $('ratingModeTitle');
+  if (modeTitle) modeTitle.textContent = ratedCount === ids.length ? 'Переоценить плейлист?' : 'Как оценим плейлист?';
+  if (elements.ratingModeDescription) {
+    elements.ratingModeDescription.textContent = ratedCount === ids.length
+      ? 'Внимание: при полной переоценке ты заново выставишь оценку каждому треку. Старые баллы останутся на ползунках как ориентир, но прогресс этого прохождения начнётся с нуля.'
+      : 'Можно пройти все треки заново или оценить только новые композиции. При полной переоценке старые баллы останутся на ползунках как ориентир, но прогресс начнётся с нуля.';
+  }
+  elements.ratingModeNewCount.textContent = `Новых треков без оценки: ${newCount}`;
+  elements.ratingModeNewButton.disabled = newCount === 0;
+  elements.ratingModeNewButton.title = newCount === 0 ? 'В этом плейлисте нет новых треков' : 'Оценить только композиции без оценки';
+  elements.ratingModeModal.hidden = false;
+}
+
+function startFreshRating(scope = 'normal', randomOverride = null) {
+  if (!state.currentPlaylist) return;
+  const queue = buildRatingQueue(state.currentPlaylist, randomOverride, scope);
+  if (!queue.length) {
+    elements.ratingModeModal.hidden = false;
+    if (elements.ratingModeDescription) elements.ratingModeDescription.textContent = 'В этом плейлисте нет новых композиций без оценки.';
+    elements.ratingModeNewButton.disabled = true;
+    elements.ratingModeNewCount.textContent = 'Новых треков без оценки: 0';
     return;
   }
-  elements.orderChoiceModal.hidden = true;
-  state.ratingQueue = buildRatingQueue(state.currentPlaylist, randomOverride);
+  clearRatingSession();
+  state.ratingMode = scope;
+  state.ratingCompletedIds = [];
+  state.ratingQueue = queue;
   state.ratingIndex = 0;
-  if (!state.ratingQueue.length) return;
+  state.ratingDirty = false;
+  state.ratingScoreTouched = false;
+  state.pendingRatingMode = null;
+  elements.ratingModeModal.hidden = true;
+  elements.orderChoiceModal.hidden = true;
+  saveRatingSession();
   openQueuedTrack();
 }
 
-function openQueuedTrack() {
+function beginPlaylistRating(scope = 'normal') {
+  if (!state.currentPlaylist) return;
+  state.pendingRatingMode = scope;
+  const randomMode = Number(state.currentPlaylist.random);
+  if (randomMode === 2) {
+    elements.ratingModeModal.hidden = true;
+    if (elements.orderRandomCheckbox) elements.orderRandomCheckbox.checked = false;
+    elements.orderChoiceModal.hidden = false;
+    return;
+  }
+  startFreshRating(scope, randomMode === 1 ? 1 : 0);
+}
+
+function startPlaylistRating() {
+  if (!state.currentPlaylist) return;
+  const resumable = getResumableSession(state.currentPlaylist);
+  if (resumable) {
+    resumePlaylistRating(resumable);
+    return;
+  }
+
+  const hasSavedRatings = getPlaylistTracks(state.currentPlaylist).some((track) => Boolean(state.ratings[track.id]));
+  if (hasSavedRatings) {
+    showRatingModeChoice();
+    return;
+  }
+  beginPlaylistRating('normal');
+}
+
+function openQueuedTrack(draftOverride = null, draftScoreTouched = false) {
   const id = state.ratingQueue[state.ratingIndex];
   if (!id) return;
-  openTrack(id);
+  openTrack(id, draftOverride, draftScoreTouched);
 }
 
 function readRatingControls() {
@@ -992,6 +1082,8 @@ function closePinkIntro(enableRange = false) {
       setRangeMode(item, true, true);
       state.ratingDirty = true;
       updateRatingPreview();
+      updateTrackProgressIndicators(state.currentTrack);
+      saveRatingSession();
       elements.saveMessage.textContent = 'Дополнительная шкала Pink открыта.';
       elements.saveMessage.className = 'save-message';
     }
@@ -1006,6 +1098,8 @@ function requestPinkRange(item) {
     setRangeMode(item, false, true);
     state.ratingDirty = true;
     updateRatingPreview();
+    updateTrackProgressIndicators(state.currentTrack);
+    saveRatingSession();
     elements.saveMessage.textContent = 'Максимум возвращён к 12.';
     elements.saveMessage.className = 'save-message';
     return;
@@ -1021,6 +1115,8 @@ function requestPinkRange(item) {
   setRangeMode(item, true, true);
   state.ratingDirty = true;
   updateRatingPreview();
+  updateTrackProgressIndicators(state.currentTrack);
+  saveRatingSession();
   elements.saveMessage.textContent = 'Дополнительная шкала Pink открыта.';
   elements.saveMessage.className = 'save-message';
 }
@@ -1081,10 +1177,25 @@ function setPlayerState(text) {
 }
 
 function updatePlayButton() {
-  const isPlaying = !elements.audioPlayer.paused && !elements.audioPlayer.ended;
-  elements.playIcon.hidden = isPlaying;
-  elements.pauseIcon.hidden = !isPlaying;
-  elements.playPauseButton.setAttribute('aria-label', isPlaying ? 'Пауза' : 'Воспроизвести');
+  const audio = elements.audioPlayer;
+  const isPlaying = Boolean(audio && !audio.paused && !audio.ended);
+
+  // Use both the hidden attribute and inline display so the icon remains reliable
+  // even when a browser or another stylesheet overrides the UA [hidden] rule.
+  if (elements.playIcon) {
+    elements.playIcon.hidden = isPlaying;
+    elements.playIcon.style.display = isPlaying ? 'none' : 'block';
+  }
+  if (elements.pauseIcon) {
+    elements.pauseIcon.hidden = !isPlaying;
+    elements.pauseIcon.style.display = isPlaying ? 'block' : 'none';
+  }
+  if (elements.playPauseButton) {
+    elements.playPauseButton.dataset.state = isPlaying ? 'playing' : 'paused';
+    elements.playPauseButton.classList.toggle('is-playing', isPlaying);
+    elements.playPauseButton.setAttribute('aria-label', isPlaying ? 'Пауза' : 'Воспроизвести');
+    elements.playPauseButton.setAttribute('aria-pressed', String(isPlaying));
+  }
 }
 
 function updateVolumeUI() {
@@ -1105,32 +1216,32 @@ function resetPlayer() {
   audio.removeAttribute('src');
   audio.load();
   elements.seekRange.value = '0';
+  elements.seekRange.disabled = true;
+  elements.seekRange.style.setProperty('--seek-fill', '0%');
+  state.isSeeking = false;
   elements.playerCurrent.textContent = '0:00';
   elements.playerDuration.textContent = '0:00';
-  elements.playIcon.hidden = false;
-  elements.pauseIcon.hidden = true;
+  // Reset both the hidden attributes and inline icon display left by the last track.
+  updatePlayButton();
   elements.playPauseButton.disabled = false;
   setPlayerState('Готов к воспроизведению');
 }
 
-function openTrack(trackId) {
+function openTrack(trackId, draftOverride = null, draftScoreTouched = false) {
   const track = getTrack(trackId);
   if (!track) return;
   state.currentTrack = track;
   state.playedThisListen = false;
+  state.ratingDirty = false;
+  state.ratingScoreTouched = false;
   resetPlayer();
-
-  const disc = getPlaylistDiscForTrack(state.currentPlaylist, track.id);
-  if (elements.trackDiscLabel) {
-    elements.trackDiscLabel.hidden = !disc;
-    elements.trackDiscLabel.textContent = disc ? disc.name : '';
-  }
 
   const parts = splitArtistTitle(track.title);
   elements.trackTitle.textContent = parts.title;
   elements.trackArtist.textContent = parts.artist;
   elements.trackPlays.textContent = `${formatCount(trackPlays(track))} прослушиваний`;
   setCover(elements.trackCover, track.pfp, 'detail-cover');
+  updateTrackProgressIndicators(track);
 
   if (track.audio) {
     elements.audioPlayer.src = track.audio;
@@ -1138,11 +1249,14 @@ function openTrack(trackId) {
     elements.audioPlayer.volume = state.volume;
     elements.audioMissing.hidden = true;
     elements.playPauseButton.disabled = false;
+    elements.seekRange.disabled = false;
+    elements.audioPlayer.load();
     setPlayerState('Готов к воспроизведению');
   } else {
     elements.audioPlayer.hidden = true;
     elements.audioMissing.hidden = false;
     elements.playPauseButton.disabled = true;
+    elements.seekRange.disabled = true;
     setPlayerState('Аудиофайл не указан');
   }
   updateVolumeUI();
@@ -1166,7 +1280,10 @@ function openTrack(trackId) {
   renderPreviousRating(existing || null);
   elements.saveMessage.textContent = '';
   elements.saveMessage.className = 'save-message';
-  setRatingControls(null);
+  setRatingControls(draftOverride || existing || null);
+  state.ratingDirty = Boolean(draftOverride);
+  state.ratingScoreTouched = Boolean(draftScoreTouched);
+  updateTrackProgressIndicators(track);
 
   const queueLength = state.ratingQueue.length || 1;
   elements.ratingQueuePosition.textContent = `Трек ${state.ratingIndex + 1} из ${queueLength}`;
@@ -1185,7 +1302,17 @@ function saveCurrentRating(options = {}) {
     elements.saveMessage.className = 'save-message error';
     return false;
   }
+  if (state.ratingSession && state.ratingSession.playlistId === state.currentPlaylist?.id
+      && state.ratingMode === 'full' && state.currentTrack) {
+    const completed = new Set((state.ratingCompletedIds || []).map(String));
+    completed.add(String(state.currentTrack.id));
+    state.ratingCompletedIds = [...completed];
+    // Update the live session immediately so progress UI sees the latest item
+    // before saveRatingSession() rebuilds and persists the full session object.
+    state.ratingSession.completedIds = [...state.ratingCompletedIds];
+  }
   state.ratingDirty = false;
+  state.ratingScoreTouched = false;
   renderPreviousRating(rating);
   if (!options.quiet) {
     elements.saveMessage.textContent = 'Оценка сохранена.';
@@ -1193,6 +1320,8 @@ function saveCurrentRating(options = {}) {
   }
   updateRatingPreview();
   if (state.currentPlaylist) renderPlaylist();
+  updateTrackProgressIndicators(state.currentTrack);
+  saveRatingSession();
   return true;
 }
 
@@ -1202,12 +1331,17 @@ function navigateQueue() {
 
   const nextIndex = state.ratingIndex + 1;
   if (nextIndex >= state.ratingQueue.length) {
+    elements.audioPlayer.pause();
+    updatePlayButton();
+    setPlayerState('Оценивание завершено');
+    clearRatingSession();
     renderResults();
     showView('results');
     return;
   }
 
   state.ratingIndex = nextIndex;
+  saveRatingSession();
   openQueuedTrack();
 }
 
@@ -1234,7 +1368,6 @@ function renderResults() {
   elements.resultsBest.textContent = best ? formatScore(getScore(best.rating)) : '—';
   elements.resultsBestName.textContent = best ? best.track.title : 'Пока нет оценок';
   elements.resultsTrackCount.textContent = `${ratedTracks.length} из ${tracks.length} оценено`;
-  renderDiscScoreCards(elements.resultsDiscsSection, elements.resultsDiscsList, playlist, 'results');
 
   elements.resultsCriteria.replaceChildren();
   criteria.forEach((criterion) => {
@@ -1357,14 +1490,14 @@ function parsePlaylistsFile(text) {
   }));
 
   const playlists = raw.map((playlist, index) => {
-    const discs = (Array.isArray(playlist.discs) ? playlist.discs : []).map((disc, discIndex) => ({
+    const discs = Array.isArray(playlist.discs) ? playlist.discs.map((disc, discIndex) => ({
       id: String(disc.id || `disc_${discIndex + 1}`),
       name: String(disc.name || `Диск ${discIndex + 1}`),
       tracks: expandTrackIds(disc.tracks)
-    })).filter((disc) => disc.tracks.length);
-    const listedTrackIds = expandTrackIds(playlist.tracks);
-    const discTrackIds = discs.flatMap((disc) => disc.tracks);
-    const trackIds = [...new Set([...listedTrackIds, ...discTrackIds])];
+    })) : [];
+    const listedTracks = expandTrackIds(playlist.tracks);
+    const discTracks = discs.flatMap((disc) => disc.tracks);
+    const trackIds = listedTracks.length ? listedTracks : [...new Set(discTracks)];
     return {
       id: String(playlist.id || `playlist_${index + 1}`),
       name: String(playlist.name || `Плейлист ${index + 1}`),
@@ -1399,44 +1532,84 @@ function parsePlaylistsFile(text) {
 }
 
 async function loadProjectFromSiblingFiles() {
-  // file:// cannot fetch sibling text/JSON files in Chromium due to browser security.
-  // start_matildatracks.bat serves this same folder on localhost without Node.js.
+  // The app can be hosted at a GitHub Pages subpath or served locally.
+  // Accept both the current nested layout and the older root-level file layout.
   if (location.protocol === 'file:') {
-    state.dataLoadMessage = 'Запусти start_matildatracks.bat: сайт сам прочитает файлы из этой папки.';
+    state.dataLoadMessage = 'Открой сайт через start_matildatracks.bat или VS Code Live Server, чтобы браузер мог читать файлы каталога.';
     if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoadMessage;
     if (elements.dataStatus) elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoadMessage}`;
     return false;
   }
 
+  async function fetchCandidates(paths, label) {
+    const results = await Promise.all(paths.map(async (path, priority) => {
+      try {
+        const response = await fetch(path, { cache: 'no-store' });
+        if (!response.ok) return { path, priority, error: `HTTP ${response.status}` };
+        const text = await response.text();
+        return { path, priority, text };
+      } catch (error) {
+        return { path, priority, error: error?.message || String(error) };
+      }
+    }));
+    return results;
+  }
+
   try {
-    const [tracksResponse, playlistsResponse] = await Promise.all([
-      fetch('./data/tracks.txt', { cache: 'no-store' }),
-      fetch('./playlists/playlists.json', { cache: 'no-store' })
+    const [trackAttempts, playlistAttempts] = await Promise.all([
+      fetchCandidates(['./data/tracks.txt', './tracks.txt'], 'tracks.txt'),
+      fetchCandidates(['./playlists/playlists.json', './playlists.json'], 'playlists.json')
     ]);
-    if (!tracksResponse.ok) throw new Error(`Не удалось открыть data/tracks.txt (HTTP ${tracksResponse.status}).`);
-    if (!playlistsResponse.ok) throw new Error(`Не удалось открыть playlists/playlists.json (HTTP ${playlistsResponse.status}).`);
 
-    const [tracksSource, playlistsSource] = await Promise.all([
-      tracksResponse.text(),
-      playlistsResponse.text()
-    ]);
-    const tracks = parseTracksFile(tracksSource, {});
-    const parsedPlaylists = parsePlaylistsFile(playlistsSource);
-    if (!tracks.length) throw new Error('В data/tracks.txt не найдено ни одного трека.');
+    const trackCandidates = trackAttempts
+      .filter((entry) => typeof entry.text === 'string')
+      .map((entry) => ({ ...entry, tracks: parseTracksFile(entry.text, {}) }))
+      .filter((entry) => entry.tracks.length > 0);
+    const playlistCandidates = playlistAttempts
+      .filter((entry) => typeof entry.text === 'string')
+      .map((entry) => {
+        try { return { ...entry, parsed: parsePlaylistsFile(entry.text) }; }
+        catch (error) { return { ...entry, parseError: error?.message || String(error) }; }
+      })
+      .filter((entry) => entry.parsed);
 
-    const knownIds = new Set(tracks.map((track) => track.id));
-    const missingIds = parsedPlaylists.playlists.flatMap((playlist) => playlist.tracks).filter((id) => !knownIds.has(id));
-    if (missingIds.length) {
-      const unique = [...new Set(missingIds)];
-      throw new Error(`В плейлистах есть ID, которых нет в data/tracks.txt: ${unique.join(', ')}.`);
+    if (!trackCandidates.length) {
+      const details = trackAttempts.map((entry) => `${entry.path}: ${entry.error || 'файл пустой или не содержит строк формата ID | Artist - Name | pfp | text | plays'}`).join('; ');
+      throw new Error(`Не найден каталог треков. Проверены: ${details}`);
+    }
+    if (!playlistCandidates.length) {
+      const details = playlistAttempts.map((entry) => `${entry.path}: ${entry.error || entry.parseError || 'не удалось разобрать JSON'}`).join('; ');
+      throw new Error(`Не найден файл плейлистов. Проверены: ${details}`);
     }
 
-    state.tracks = tracks;
-    state.playlists = parsedPlaylists.playlists;
-    state.categories = parsedPlaylists.categories;
+    // Pick the pair with the fewest broken playlist references. If both layouts are valid,
+    // prefer the nested data/ and playlists/ structure, but use root-level files as fallback.
+    let selected = null;
+    for (const trackCandidate of trackCandidates) {
+      const ids = new Set(trackCandidate.tracks.map((track) => track.id));
+      for (const playlistCandidate of playlistCandidates) {
+        const referenced = playlistCandidate.parsed.playlists.flatMap((playlist) => playlist.tracks);
+        const missing = [...new Set(referenced.filter((id) => !ids.has(id)))];
+        const matched = referenced.length - missing.length;
+        const score = matched * 100000 - missing.length * 1000000 + trackCandidate.tracks.length * 10
+          - trackCandidate.priority - playlistCandidate.priority;
+        if (!selected || score > selected.score) {
+          selected = { trackCandidate, playlistCandidate, missing, score };
+        }
+      }
+    }
+
+    if (!selected) throw new Error('Не удалось выбрать совместимые файлы каталога.');
+    if (selected.missing.length) {
+      throw new Error(`В выбранном ${selected.trackCandidate.path} отсутствуют ID, указанные в ${selected.playlistCandidate.path}: ${selected.missing.join(', ')}. Проверь, что используешь соответствующие tracks.txt и playlists.json.`);
+    }
+
+    state.tracks = selected.trackCandidate.tracks;
+    state.playlists = selected.playlistCandidate.parsed.playlists;
+    state.categories = selected.playlistCandidate.parsed.categories;
     state.texts = {};
     state.dataLoaded = true;
-    state.dataLoadMessage = 'Каталог загружен из папки MatildaTracks';
+    state.dataLoadMessage = `Загружено ${state.tracks.length} треков · ${state.playlists.length} плейлистов`; 
     renderHome();
     renderPlaylists();
     return true;
@@ -1444,8 +1617,11 @@ async function loadProjectFromSiblingFiles() {
     state.dataLoaded = false;
     state.dataLoadMessage = `Не удалось загрузить каталог: ${error.message}`;
     if (elements.homeDataStatus) elements.homeDataStatus.textContent = state.dataLoadMessage;
-    if (elements.dataStatus) elements.dataStatus.innerHTML = `<span class="status-dot"></span>${state.dataLoadMessage}`;
-    showError(`${state.dataLoadMessage} Проверь расположение файлов и запусти start_matildatracks.bat.`);
+    if (elements.dataStatus) elements.dataStatus.replaceChildren(Object.assign(document.createElement('span'), { className: 'status-dot' }), document.createTextNode(state.dataLoadMessage));
+    renderHome();
+    renderPlaylists();
+    showError(`${state.dataLoadMessage} Проверь расположение файлов и формат строк.`);
+    console.error('[MatildaTracks] Ошибка загрузки каталога:', error);
     return false;
   }
 }
@@ -1469,73 +1645,174 @@ async function loadTrackText(track) {
 }
 
 function initPlayer() {
-  elements.audioPlayer.volume = state.volume;
+  const audio = elements.audioPlayer;
+  let lastCommittedSeekPercent = null;
+  audio.volume = state.volume;
   elements.volumeRange.value = String(state.volume);
+  elements.seekRange.disabled = true;
+  updatePlayButton();
+  updateVolumeUI();
 
-  elements.playPauseButton.addEventListener('click', async () => {
-    if (!elements.audioPlayer.src) return;
-    if (elements.audioPlayer.paused) {
+  elements.playPauseButton.addEventListener('click', async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const source = audio.currentSrc || audio.getAttribute('src');
+    if (!source || elements.playPauseButton.disabled) return;
+
+    if (audio.paused || audio.ended) {
+      if (audio.ended) {
+        try { audio.currentTime = 0; } catch { /* metadata may not be ready */ }
+      }
       try {
-        await elements.audioPlayer.play();
-      } catch {
-        setPlayerState('Не удалось воспроизвести файл');
+        await audio.play();
+      } catch (error) {
+        updatePlayButton();
+        setPlayerState(error?.name === 'NotAllowedError' ? 'Нажми Play ещё раз для запуска' : 'Не удалось воспроизвести файл');
       }
     } else {
-      elements.audioPlayer.pause();
+      audio.pause();
+      updatePlayButton();
     }
   });
 
-  elements.audioPlayer.addEventListener('play', () => {
+  audio.addEventListener('loadstart', () => {
+    elements.seekRange.disabled = true;
+    elements.seekRange.value = '0';
+    elements.seekRange.style.setProperty('--seek-fill', '0%');
+    elements.playerCurrent.textContent = '0:00';
+    elements.playerDuration.textContent = '0:00';
+    updatePlayButton();
+    setPlayerState('Загрузка аудио…');
+  });
+  audio.addEventListener('loadedmetadata', () => {
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    elements.playerDuration.textContent = formatTime(duration);
+    elements.seekRange.disabled = !(duration > 0);
+    setPlayerState(duration > 0 ? 'Готов к воспроизведению' : 'Не удалось определить длительность');
+  });
+  audio.addEventListener('canplay', () => {
+    if (Number.isFinite(audio.duration) && audio.duration > 0) elements.seekRange.disabled = false;
+  });
+  audio.addEventListener('play', () => {
     updatePlayButton();
     setPlayerState('Сейчас играет');
     countPlay();
   });
-  elements.audioPlayer.addEventListener('pause', () => {
+  audio.addEventListener('playing', updatePlayButton);
+  audio.addEventListener('pause', () => {
     updatePlayButton();
-    if (!elements.audioPlayer.ended && elements.audioPlayer.currentTime > 0) setPlayerState('На паузе');
+    if (!audio.ended && audio.currentTime > 0) setPlayerState('На паузе');
   });
-  elements.audioPlayer.addEventListener('ended', () => {
+  audio.addEventListener('ended', () => {
     updatePlayButton();
     setPlayerState('Трек завершён');
     state.playedThisListen = false;
   });
-  elements.audioPlayer.addEventListener('timeupdate', () => {
-    const audio = elements.audioPlayer;
-    const percent = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
-    elements.seekRange.value = String(percent);
-    elements.seekRange.style.setProperty('--seek-fill', `${percent}%`);
-    elements.playerCurrent.textContent = formatTime(audio.currentTime);
+  audio.addEventListener('timeupdate', () => {
+    if (!state.isSeeking) {
+      const percent = audio.duration > 0 ? (audio.currentTime / audio.duration) * 100 : 0;
+      elements.seekRange.value = String(percent);
+      elements.seekRange.style.setProperty('--seek-fill', `${percent}%`);
+      elements.playerCurrent.textContent = formatTime(audio.currentTime);
+    }
   });
-  elements.audioPlayer.addEventListener('loadedmetadata', () => {
-    elements.playerDuration.textContent = formatTime(elements.audioPlayer.duration);
+  audio.addEventListener('seeking', () => setPlayerState('Перемотка…'));
+  audio.addEventListener('seeked', () => {
+    if (audio.paused) setPlayerState('На паузе');
   });
-  elements.audioPlayer.addEventListener('durationchange', () => {
-    elements.playerDuration.textContent = formatTime(elements.audioPlayer.duration);
+  audio.addEventListener('durationchange', () => {
+    elements.playerDuration.textContent = formatTime(audio.duration);
+    elements.seekRange.disabled = !(Number.isFinite(audio.duration) && audio.duration > 0);
   });
-  elements.audioPlayer.addEventListener('volumechange', updateVolumeUI);
-  elements.audioPlayer.addEventListener('error', () => {
-    if (state.currentTrack && elements.audioPlayer.src) setPlayerState('Не удалось загрузить аудиофайл');
+  audio.addEventListener('volumechange', updateVolumeUI);
+  audio.addEventListener('emptied', updatePlayButton);
+  audio.addEventListener('waiting', updatePlayButton);
+  audio.addEventListener('stalled', updatePlayButton);
+  audio.addEventListener('error', () => {
+    updatePlayButton();
+    elements.seekRange.disabled = true;
+    if (state.currentTrack && (audio.currentSrc || audio.src)) setPlayerState('Не удалось загрузить аудиофайл');
   });
 
-  elements.seekRange.addEventListener('input', () => {
-    const audio = elements.audioPlayer;
-    if (Number.isFinite(audio.duration) && audio.duration > 0) {
-      audio.currentTime = (Number(elements.seekRange.value) / 100) * audio.duration;
-      elements.seekRange.style.setProperty('--seek-fill', `${elements.seekRange.value}%`);
+  // While the user drags the seek bar, update only the visual preview.
+  // Assigning audio.currentTime on every input event causes repeated seeks and audible stutter.
+  const previewSeekPosition = () => {
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    const percent = Math.max(0, Math.min(100, Number(elements.seekRange.value) || 0));
+    const previewTime = (percent / 100) * audio.duration;
+    elements.seekRange.style.setProperty('--seek-fill', `${percent}%`);
+    elements.playerCurrent.textContent = formatTime(previewTime);
+  };
+
+  const commitSeekPosition = () => {
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+      state.isSeeking = false;
+      return;
     }
+
+    const percent = Math.max(0, Math.min(100, Number(elements.seekRange.value) || 0));
+    const targetTime = (percent / 100) * audio.duration;
+    const currentTime = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+
+    try {
+      // Browsers may fire both pointerup and change for one drag. Do not seek twice.
+      const normalizedPercent = Math.round(percent * 10) / 10;
+      if (lastCommittedSeekPercent !== normalizedPercent && Math.abs(currentTime - targetTime) > 0.18) {
+        audio.currentTime = targetTime;
+      }
+      lastCommittedSeekPercent = normalizedPercent;
+      elements.seekRange.style.setProperty('--seek-fill', `${percent}%`);
+      elements.playerCurrent.textContent = formatTime(targetTime);
+      state.isSeeking = false;
+      if (audio.paused && !audio.ended) setPlayerState('На паузе');
+      else if (!audio.paused) setPlayerState('Сейчас играет');
+    } catch (error) {
+      state.isSeeking = false;
+      setPlayerState('Не удалось перемотать аудио');
+    }
+  };
+
+  const restoreSeekPosition = () => {
+    state.isSeeking = false;
+    const percent = Number.isFinite(audio.duration) && audio.duration > 0
+      ? (audio.currentTime / audio.duration) * 100
+      : 0;
+    elements.seekRange.value = String(percent);
+    elements.seekRange.style.setProperty('--seek-fill', `${percent}%`);
+    elements.playerCurrent.textContent = formatTime(audio.currentTime || 0);
+  };
+
+  elements.seekRange.addEventListener('pointerdown', () => {
+    state.isSeeking = true;
+    lastCommittedSeekPercent = null;
+  });
+  elements.seekRange.addEventListener('input', () => {
+    state.isSeeking = true;
+    lastCommittedSeekPercent = null;
+    previewSeekPosition();
+  });
+  elements.seekRange.addEventListener('pointerup', commitSeekPosition);
+  elements.seekRange.addEventListener('pointercancel', () => {
+    lastCommittedSeekPercent = null;
+    restoreSeekPosition();
+  });
+  elements.seekRange.addEventListener('change', commitSeekPosition);
+  elements.seekRange.addEventListener('blur', () => {
+    if (state.isSeeking) commitSeekPosition();
   });
 
   elements.volumeRange.addEventListener('input', () => {
     const volume = Number(elements.volumeRange.value);
-    elements.audioPlayer.volume = volume;
-    elements.audioPlayer.muted = volume === 0;
+    audio.volume = volume;
+    audio.muted = volume === 0;
     state.volume = volume;
     safeWrite(STORAGE.volume, volume);
     updateVolumeUI();
   });
 
-  elements.volumeButton.addEventListener('click', () => {
-    const audio = elements.audioPlayer;
+  elements.volumeButton.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     if (audio.muted || audio.volume === 0) {
       audio.muted = false;
       if (audio.volume === 0) audio.volume = state.volume || 0.8;
@@ -1550,6 +1827,11 @@ function initPlayer() {
 function init() {
   const leaveCurrentRatingSafely = () => {
     if (state.currentTrack && state.ratingDirty) saveCurrentRating({ quiet: true });
+    if (state.currentPlaylist && state.ratingQueue.length) saveRatingSession();
+    if (elements.audioPlayer && !elements.audioPlayer.paused) {
+      elements.audioPlayer.pause();
+      updatePlayButton();
+    }
   };
   const goHome = () => { leaveCurrentRatingSafely(); renderHome(); showView('home'); };
   const goEvaluate = () => { leaveCurrentRatingSafely(); renderPlaylists(); showView('playlists'); };
@@ -1571,21 +1853,65 @@ function init() {
   $('homeStatsButton').addEventListener('click', goStats);
   $('homeRulesButton').addEventListener('click', goRules);
 
-  elements.startPlaylistRating.addEventListener('click', startPlaylistRating);
+  elements.startPlaylistRating.addEventListener('click', () => startPlaylistRating());
   elements.nextTrackButton.addEventListener('click', navigateQueue);
-  elements.resultsRetakeButton.addEventListener('click', startPlaylistRating);
-  $('orderSequentialButton').addEventListener('click', () => startPlaylistRating(0));
-  $('orderRandomButton').addEventListener('click', () => startPlaylistRating(1));
-  $('orderCancelButton').addEventListener('click', () => { elements.orderChoiceModal.hidden = true; });
+  if (elements.ratingModeAllButton) {
+    elements.ratingModeAllButton.addEventListener('click', () => beginPlaylistRating('full'));
+  }
+  if (elements.ratingModeNewButton) {
+    elements.ratingModeNewButton.addEventListener('click', () => beginPlaylistRating('new'));
+  }
+  if (elements.ratingModeCancelButton) {
+    elements.ratingModeCancelButton.addEventListener('click', () => { elements.ratingModeModal.hidden = true; });
+  }
+  if (elements.ratingModeModal) {
+    elements.ratingModeModal.addEventListener('click', (event) => {
+      if (event.target === elements.ratingModeModal) elements.ratingModeModal.hidden = true;
+    });
+  }
+  elements.exitRatingButton.addEventListener('click', () => {
+    if (state.ratingDirty) saveCurrentRating({ quiet: true });
+    saveRatingSession();
+    elements.audioPlayer.pause();
+    updatePlayButton();
+    setPlayerState('Оценивание приостановлено');
+    if (state.currentPlaylist) {
+      renderPlaylist();
+      showView('playlist');
+    } else {
+      renderPlaylists();
+      showView('playlists');
+    }
+  });
+  elements.resultsRetakeButton.addEventListener('click', () => showRatingModeChoice());
+  // Current order modal uses one Start button and a checkbox. Older builds
+  // had two separate buttons; binding those removed IDs stopped init() before
+  // project data could load. Keep the optional lookup guarded for compatibility.
+  const orderStartButton = $('orderStartButton');
+  const orderRandomCheckbox = $('orderRandomCheckbox');
+  if (orderStartButton) {
+    orderStartButton.addEventListener('click', () => {
+      const useRandomOrder = Boolean(orderRandomCheckbox && orderRandomCheckbox.checked);
+      const scope = state.pendingRatingMode || 'normal';
+      startFreshRating(scope, useRandomOrder ? 1 : 0);
+    });
+  }
+  $('orderCancelButton').addEventListener('click', () => {
+    elements.orderChoiceModal.hidden = true;
+    state.pendingRatingMode = null;
+  });
   $('pinkIntroContinue').addEventListener('click', () => closePinkIntro(true));
   $('pinkIntroModal').addEventListener('click', (event) => { if (event.target === elements.pinkIntroModal) closePinkIntro(false); });
-  $('orderChoiceModal').addEventListener('click', (event) => { if (event.target === elements.orderChoiceModal) elements.orderChoiceModal.hidden = true; });
+  $('orderChoiceModal').addEventListener('click', (event) => { if (event.target === elements.orderChoiceModal) { elements.orderChoiceModal.hidden = true; state.pendingRatingMode = null; } });
   elements.resultsBackButton.addEventListener('click', () => { if (!state.currentPlaylist) return goEvaluate(); renderPlaylist(); showView('playlist'); });
   criteria.forEach((item) => {
     item.range.addEventListener('input', () => {
       state.ratingDirty = true;
+      state.ratingScoreTouched = true;
       updateRatingPreview();
-      elements.saveMessage.textContent = 'Оценка сохранится после нажатия «Следующий трек».';
+      updateTrackProgressIndicators(state.currentTrack);
+      saveRatingSession();
+      elements.saveMessage.textContent = 'Черновик сохранён. Итоговая оценка зафиксируется при переходе дальше.';
       elements.saveMessage.className = 'save-message';
     });
     item.toggle?.addEventListener('click', () => requestPinkRange(item));
@@ -1595,8 +1921,15 @@ function init() {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       if (!elements.pinkIntroModal.hidden) closePinkIntro(false);
-      if (!elements.orderChoiceModal.hidden) elements.orderChoiceModal.hidden = true;
+      if (!elements.orderChoiceModal.hidden) { elements.orderChoiceModal.hidden = true; state.pendingRatingMode = null; }
+      if (elements.ratingModeModal && !elements.ratingModeModal.hidden) elements.ratingModeModal.hidden = true;
     }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (state.ratingDirty) saveRatingSession();
+    if (state.currentPlaylist && state.ratingQueue.length) saveRatingSession();
+    elements.audioPlayer.pause();
   });
 
   initPlayer();

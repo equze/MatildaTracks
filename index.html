@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=2.0.3">
-  <script src="./script.js?v=2.0.3" defer></script>
+  <link rel="stylesheet" href="./style.css?v=2.1.4">
+  <script src="./script.js?v=2.1.4" defer></script>
 </head>
 <body>
   <div class="app-background" aria-hidden="true"></div>
@@ -245,6 +245,18 @@
 
       <div class="rating-layout">
           <section class="track-side-card">
+            <div id="trackProgressOverview" class="track-progress-overview" aria-label="Прогресс оценивания">
+              <div class="track-progress-item track-playlist-progress">
+                <div class="track-progress-label"><span>ВЕСЬ ПЛЕЙЛИСТ</span><strong id="trackPlaylistProgressText">0%</strong></div>
+                <div class="track-progress-track"><span id="trackPlaylistProgressFill"></span></div>
+                <small id="trackPlaylistProgressCount">0 из 0 треков</small>
+              </div>
+              <div id="trackDiscProgressItem" class="track-progress-item track-disc-progress" hidden>
+                <div class="track-progress-label"><span id="trackDiscProgressName">ДИСК</span><strong id="trackDiscProgressText">0%</strong></div>
+                <div class="track-progress-track"><span id="trackDiscProgressFill"></span></div>
+                <small id="trackDiscProgressCount">0 из 0 треков</small>
+              </div>
+            </div>
             <div id="trackDiscLabel" class="track-disc-label" hidden></div>
             <div id="trackCover" class="cover detail-cover placeholder-cover" aria-hidden="true"></div>
             <div class="track-side-info">
@@ -415,10 +427,10 @@
       <section class="app-modal-card rating-mode-card" role="dialog" aria-modal="true" aria-labelledby="ratingModeTitle">
         <div class="modal-symbol modal-symbol-neutral">↻</div>
         <p class="eyebrow">ПОВТОРНОЕ ОЦЕНИВАНИЕ</p>
-        <h2 id="ratingModeTitle">Как оценим плейлист?</h2>
-        <p>Можно пройти все композиции заново или оценить только те треки, которых раньше не было в подборке.</p>
+        <h2 id="ratingModeTitle">Переоценить плейлист?</h2>
+        <p id="ratingModeDescription">Внимание: при полной переоценке ты заново выставишь оценку каждому треку. Старые баллы останутся на ползунках как ориентир, но прогресс этого прохождения начнётся с нуля.</p>
         <div class="rating-mode-actions">
-          <button id="ratingModeAllButton" class="primary-button" type="button">Переоценить полностью</button>
+          <button id="ratingModeAllButton" class="primary-button" type="button">Переоценить все треки</button>
           <button id="ratingModeNewButton" class="secondary-button" type="button">Оценить только новое</button>
         </div>
         <p id="ratingModeNewCount" class="rating-mode-count">Новых треков: 0</p>
