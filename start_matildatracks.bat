@@ -1,20 +1,44 @@
 @echo off
-chcp 65001 >nul
+setlocal
 cd /d "%~dp0"
-where py >nul 2>nul
-if %errorlevel%==0 (
-  py -3 start_matildatracks.py
-  if not errorlevel 1 goto :eof
-)
-where python >nul 2>nul
-if %errorlevel%==0 (
-  python start_matildatracks.py
-  if not errorlevel 1 goto :eof
-)
-where powershell >nul 2>nul
-if %errorlevel%==0 (
-  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0start_matildatracks.ps1"
-  goto :eof
-)
-echo Не найден Python или PowerShell. На обычной Windows PowerShell уже установлен.
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
+
+if not exist "%~dp0start_matildatracks.py" goto missing_script
+
+where py.exe >nul 2>nul
+if not errorlevel 1 goto use_py
+
+where python.exe >nul 2>nul
+if not errorlevel 1 goto use_python
+
+echo Python 3 was not found. Install Python 3 and run this file again.
 pause
+exit /b 1
+
+:use_py
+py -3 "%~dp0start_matildatracks.py"
+if errorlevel 1 goto launch_error
+goto stopped
+
+:use_python
+python "%~dp0start_matildatracks.py"
+if errorlevel 1 goto launch_error
+goto stopped
+
+:missing_script
+echo start_matildatracks.py was not found in this folder.
+pause
+exit /b 1
+
+:launch_error
+echo.
+echo MatildaTracks could not start. Check the error message above.
+pause
+exit /b 1
+
+:stopped
+echo.
+echo MatildaTracks server has stopped.
+pause
+exit /b 0

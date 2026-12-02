@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
-  <script src="./script.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=2.0.1">
+  <script src="./script.js?v=2.0.1" defer></script>
 </head>
 <body>
   <div class="app-background" aria-hidden="true"></div>
@@ -26,6 +26,7 @@
         <button class="top-nav-button" id="navPink" type="button">Pink Tracks</button>
         <button class="top-nav-button" id="navStats" type="button">Статистика</button>
         <button class="top-nav-button" id="navRules" type="button">Правила</button>
+        <button class="top-nav-button" id="navData" type="button">Мои данные</button>
       </nav>
       <a class="telegram-link" href="https://t.me/FatMatilda" target="_blank" rel="noopener noreferrer">@FatMatilda</a>
     </div>
@@ -70,6 +71,11 @@
         <button id="homeRulesButton" class="home-action-card" type="button">
           <span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v.01M12 13a3 3 0 1 0-3-3m3 3V9m0 4c0-2 4-2 4-5a4 4 0 0 0-8 0M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg></span>
           <span class="action-card-copy"><strong>Правила</strong><small>Как работает система оценивания</small></span>
+          <span class="action-arrow">↗</span>
+        </button>
+        <button id="homeDataButton" class="home-action-card" type="button">
+          <span class="action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg></span>
+          <span class="action-card-copy"><strong>Мои данные</strong><small>Резервная копия и перенос оценок</small></span>
           <span class="action-arrow">↗</span>
         </button>
       </div>
@@ -119,6 +125,55 @@
         <section class="stats-panel"><div class="panel-title"><div><p class="eyebrow">PLAYLIST RANKING</p><h2>Лучшие плейлисты</h2></div><span class="heading-count">Только завершённые</span></div><div id="statsPlaylistList" class="stats-playlist-list"></div></section>
         <section class="stats-panel"><div class="panel-title"><div><p class="eyebrow">CATEGORY LEADERS</p><h2>Лучшие по критериям</h2></div></div><div id="statsCriterionLeaders" class="stats-leaders-list"></div></section>
       </div>
+    </section>
+
+    <section id="dataView" class="view" hidden>
+      <div class="page-topline data-page-heading">
+        <div>
+          <p class="eyebrow">BACKUP & RESTORE</p>
+          <h1>Мои данные</h1>
+          <p class="page-description">Сохраняй свои оценки и настройки в файл, чтобы перенести их на другой браузер или устройство.</p>
+        </div>
+        <span class="data-local-badge"><span></span>Хранится в этом браузере</span>
+      </div>
+
+      <div class="data-summary-grid">
+        <article class="data-summary-card"><span>ОЦЕНЕНО ТРЕКОВ</span><strong id="dataRatingsCount">0</strong><small>личные оценки</small></article>
+        <article class="data-summary-card data-summary-pink"><span>PINK TRACKS</span><strong id="dataPinkCount">0</strong><small>особенные композиции</small></article>
+        <article class="data-summary-card"><span>ПРОСЛУШИВАНИЯ</span><strong id="dataPlaysCount">0</strong><small>добавлено этим браузером</small></article>
+      </div>
+
+      <div class="data-actions-grid">
+        <section class="data-action-card">
+          <div class="data-action-icon data-export-icon" aria-hidden="true">↑</div>
+          <p class="eyebrow">BACKUP</p>
+          <h2>Экспорт данных</h2>
+          <p>Создай резервную копию оценок, локальных прослушиваний и настроек MatildaTracks. Файл можно сохранить или перенести на другое устройство.</p>
+          <button id="exportUserDataButton" class="primary-button data-action-button" type="button">Экспортировать данные</button>
+        </section>
+        <section class="data-action-card">
+          <div class="data-action-icon data-import-icon" aria-hidden="true">↓</div>
+          <p class="eyebrow">RESTORE</p>
+          <h2>Импорт данных</h2>
+          <p>Загрузи ранее созданную резервную копию. Текущие личные данные будут заменены данными из выбранного файла.</p>
+          <button id="importUserDataButton" class="secondary-button data-action-button" type="button">Выбрать файл резервной копии</button>
+          <input id="importUserDataFile" type="file" accept=".json,application/json" hidden>
+        </section>
+      </div>
+
+      <div id="dataActionStatus" class="data-action-status" role="status" aria-live="polite">Каталог музыки, плейлисты, обложки и аудиофайлы остаются в папках проекта и в резервную копию личных данных не входят.</div>
+      <section class="data-info-panel">
+        <h2>Что входит в резервную копию</h2>
+        <div class="data-included-grid">
+          <span><i></i>Оценки всех треков</span>
+          <span><i></i>Pink-оценки и критерии</span>
+          <span><i></i>Локальные прослушивания</span>
+          <span><i></i>Громкость плеера</span>
+          <span><i></i>Настройка окна Pink</span>
+          <span><i></i>Другие сохранения MatildaTracks</span>
+        </div>
+        <p>Импорт заменяет только сохранения MatildaTracks в текущем браузере. Данные других сайтов не затрагиваются. После импорта страница перезагрузится.</p>
+      </section>
     </section>
 
     <section id="rulesView" class="view" hidden>
@@ -346,12 +401,12 @@
         <p class="eyebrow">ПОРЯДОК ОЦЕНИВАНИЯ</p>
         <h2 id="orderChoiceTitle">Как пройти плейлист?</h2>
         <p>Выбери порядок прохождения. Если случайный порядок выключен, треки будут идти так, как записаны в плейлисте. Повторов не будет.</p>
+        <button id="orderStartButton" class="primary-button order-start-button" type="button">Начать оценивание</button>
         <label class="order-random-option" for="orderRandomCheckbox">
           <input id="orderRandomCheckbox" type="checkbox">
           <span class="order-random-checkmark" aria-hidden="true"></span>
-          <span class="order-random-copy"><strong>Случайный порядок</strong><small>Перемешать треки перед началом</small></span>
+          <span class="order-random-copy"><strong>Случайный порядок</strong><small>Включи галочку, чтобы перемешать треки</small></span>
         </label>
-        <button id="orderStartButton" class="primary-button order-start-button" type="button">Начать оценивание</button>
         <button id="orderCancelButton" class="modal-cancel-button" type="button">Отмена</button>
       </section>
     </div>
