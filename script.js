@@ -7,7 +7,8 @@ const STORAGE = {
   plays: 'matildaTracksLocalPlaysV2',
   volume: 'matildaTracksVolumeV1',
   pinkIntroDismissed: 'matildaTracksPinkIntroDismissedV1',
-  ratingSession: 'matildaTracksRatingSessionV1'
+  ratingSession: 'matildaTracksRatingSessionV1',
+  ratingSessions: 'matildaTracksRatingSessionsV1'
 };
 
 function safeRead(key, fallback) {
@@ -46,6 +47,9 @@ const state = {
   ratingDirty: false,
   ratingScoreTouched: false,
   ratingSession: safeRead(STORAGE.ratingSession, null),
+  ratingSessions: safeRead(STORAGE.ratingSessions, {}),
+  currentRatingScope: null,
+  pendingRatingScope: null,
   ratingMode: 'normal',
   ratingCompletedIds: [],
   pendingRatingMode: null,
@@ -76,6 +80,8 @@ const elements = {
   evaluateDescription: $('evaluateDescription'),
   orderChoiceModal: $('orderChoiceModal'),
   orderStartButton: $('orderStartButton'),
+  orderChoiceTitle: $('orderChoiceTitle'),
+  orderChoiceDescription: $('orderChoiceDescription'),
   ratingModeModal: $('ratingModeModal'),
   ratingModeDescription: $('ratingModeDescription'),
   ratingModeAllButton: $('ratingModeAllButton'),
@@ -100,6 +106,11 @@ const elements = {
   playlistTotalTracks: $('playlistTotalTracks'),
   playlistRankingSection: $('playlistRankingSection'),
   playlistRankedTracks: $('playlistRankedTracks'),
+  playlistDiscsSection: $('playlistDiscsSection'),
+  playlistDiscsList: $('playlistDiscsList'),
+  playlistDatesSection: $('playlistDatesSection'),
+  playlistDatesList: $('playlistDatesList'),
+  playlistDatesCount: $('playlistDatesCount'),
   trackCover: $('trackCover'),
   trackDiscLabel: $('trackDiscLabel'),
   trackPlaylistProgressText: $('trackPlaylistProgressText'),
@@ -146,6 +157,8 @@ const elements = {
   resultsPlaylistName: $('resultsPlaylistName'),
   resultsPlaylistCover: $('resultsPlaylistCover'),
   resultsDescription: $('resultsDescription'),
+  resultsDiscsSection: $('resultsDiscsSection'),
+  resultsDiscsList: $('resultsDiscsList'),
   resultsAverage: $('resultsAverage'),
   resultsRated: $('resultsRated'),
   resultsPink: $('resultsPink'),
@@ -338,86 +351,247 @@ function getPlaylistTracks(playlist) {
 }
 
 function getPlaylistProgress(playlist) {
-  const playlistTracks = getPlaylistTracks(playlist);
-  const playlistIds = [...new Set(playlistTracks.map((track) => String(track.id)))];
-  const activeSession = state.ratingSession && state.ratingSession.playlistId === playlist.id
-    ? state.ratingSession
-    : null;
-
-  // During a full retake, old saved ratings remain visible on the sliders,
-  // but they must not make the new pass look 100% complete.
-  const completedThisPass = activeSession?.mode === 'full'
-    ? new Set((activeSession.completedIds || []).map(String))
-    : null;
-  const rated = playlistTracks.filter((track) => completedThisPass
-    ? completedThisPass.has(String(track.id))
-    : Boolean(state.ratings[track.id]));
-  const pinkCount = rated.filter((track) => isPink(state.ratings[track.id])).length;
-  const total = rated.reduce((sum, track) => sum + getScore(state.ratings[track.id]), 0);
+  const ids = [...new Set(getPlaylistTracks(playlist).map((track) => String(track.id)))];
+  // Date playlists have independent assessment sessions for each date.
+  const scopeType = playlist?.type === 'date' ? 'date' : 'playlist';
+  const summary = getRatingSummaryForIds(ids, playlist.id, scopeType);
   return {
-    count: playlistIds.length,
-    rated: Math.min(playlistIds.length, new Set(rated.map((track) => String(track.id))).size),
-    percent: playlistIds.length ? (Math.min(playlistIds.length, new Set(rated.map((track) => String(track.id))).size) / playlistIds.length) * 100 : 0,
-    average: rated.length ? total / rated.length : null,
-    pinkCount
+    count: ids.length,
+    rated: summary.rated,
+    percent: summary.percent,
+    average: summary.average,
+    pinkCount: summary.pinkCount
   };
 }
 
+function getPlaylistDiscs(playlist) {
+  if (!Array.isArray(playlist?.discs) || !playlist.discs.length) return [];
+  const discs = playlist.discs.map((disc, index) => ({
+    id: String(disc.id || `disc_${index + 1}`),
+    name: String(disc.name || `Диск ${index + 1}`),
+    tracks: expandTrackIds(disc.tracks)
+  })).filter((disc) => disc.tracks.length);
+  const assigned = new Set(discs.flatMap((disc) => disc.tracks));
+  const unassigned = expandTrackIds(playlist.tracks).filter((id) => !assigned.has(id));
+  if (unassigned.length) discs.push({ id: 'disc_unassigned', name: 'Без диска', tracks: unassigned });
+  return discs;
+}
+
+function renderDiscScoreCards(section, list, playlist, variant = 'playlist') {
+  if (!section || !list) return;
+  const discs = playlist?.type === 'date' ? [] : getPlaylistDiscs(playlist);
+  section.hidden = discs.length === 0;
+  list.replaceChildren();
+  if (!discs.length) return;
+
+  discs.forEach((disc, index) => {
+    const progress = getRatingSummaryForIds(disc.tracks);
+    const card = document.createElement('article');
+    card.className = `disc-score-card${progress.complete ? ' is-complete' : ''}${progress.pinkCount ? ' has-pink' : ''}${variant === 'results' ? ' is-result-disc' : ''}`;
+    const head = document.createElement('div');
+    head.className = 'disc-score-card-head';
+    const identity = document.createElement('div');
+    identity.className = 'disc-score-identity';
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'disc-score-index';
+    eyebrow.textContent = `DISC ${String(index + 1).padStart(2, '0')}`;
+    const name = document.createElement('h3');
+    name.textContent = disc.name;
+    identity.append(eyebrow, name);
+    const scoreWrap = document.createElement('div');
+    scoreWrap.className = `disc-score-value${progress.pinkCount ? ' is-pink' : ''}`;
+    const score = document.createElement('strong');
+    score.textContent = progress.complete && progress.average !== null ? formatScore(progress.average) : '—';
+    const max = document.createElement('small');
+    max.textContent = '/ 72';
+    scoreWrap.append(score, max);
+    head.append(identity, scoreWrap);
+    const meta = document.createElement('div');
+    meta.className = 'disc-score-meta';
+    const count = document.createElement('span');
+    count.textContent = `${progress.rated} / ${progress.total} оценено`;
+    const pink = document.createElement('span');
+    pink.textContent = `${progress.pinkCount} Pink`;
+    meta.append(count, pink);
+    const track = document.createElement('div');
+    track.className = 'disc-score-progress';
+    const fill = document.createElement('span');
+    fill.style.width = `${progress.percent}%`;
+    track.append(fill);
+    card.append(head, meta, track);
+    list.append(card);
+  });
+}
+
 function getDiscForTrack(playlist, trackId) {
-  if (!playlist || !Array.isArray(playlist.discs)) return null;
+  if (!playlist || playlist.type === 'date' || !Array.isArray(playlist.discs)) return null;
   const id = String(trackId);
   return playlist.discs.find((disc) => disc.tracks.includes(id)) || null;
 }
 
-function getRatedProgressForIds(ids) {
+function getDateGroupForTrack(playlist, trackId) {
+  if (!playlist || playlist.type !== 'date' || !Array.isArray(playlist.dates)) return null;
+  const id = String(trackId);
+  return playlist.dates.find((group) => group.tracks.includes(id)) || null;
+}
+
+function formatDateHeading(value) {
+  const match = String(value || '').match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (!match) return String(value || 'Без даты');
+  const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  return `${Number(match[1])} ${months[Number(match[2]) - 1]} ${match[3]}`;
+}
+
+function getCurrentPassRatedIds(ids, playlistId = state.currentPlaylist?.id, scopeType = 'playlist') {
   const uniqueIds = [...new Set((ids || []).map(String))].filter((id) => Boolean(getTrack(id)));
-  const activeSession = state.ratingSession && state.currentPlaylist
-    && state.ratingSession.playlistId === state.currentPlaylist.id
-    ? state.ratingSession
-    : null;
-  let rated;
-  if (activeSession?.mode === 'full') {
-    const completed = new Set((activeSession.completedIds || []).map(String));
-    rated = uniqueIds.filter((id) => completed.has(id)).length;
-    if (state.currentTrack && state.ratingDirty && state.ratingScoreTouched
-      && uniqueIds.includes(String(state.currentTrack.id)) && !completed.has(String(state.currentTrack.id))) {
-      rated += 1;
-    }
-  } else {
-    rated = uniqueIds.filter((id) => Boolean(state.ratings[id])).length;
-    if (state.currentTrack && state.ratingDirty && state.ratingScoreTouched
-      && uniqueIds.includes(String(state.currentTrack.id)) && !state.ratings[state.currentTrack.id]) {
-      rated += 1;
-    }
+  let sessions = Object.values(state.ratingSessions || {}).filter((session) => session && session.playlistId === playlistId);
+  if (state.ratingSession && state.ratingSession.playlistId === playlistId) {
+    const activeKey = state.ratingSession.sessionKey || ratingSessionKey(
+      state.ratingSession.playlistId,
+      state.ratingSession.scopeType || 'playlist',
+      state.ratingSession.scopeId || state.ratingSession.playlistId
+    );
+    const existingIndex = sessions.findIndex((session) => (session.sessionKey || ratingSessionKey(
+      session.playlistId, session.scopeType || 'playlist', session.scopeId || session.playlistId
+    )) === activeKey);
+    if (existingIndex >= 0) sessions[existingIndex] = state.ratingSession;
+    else sessions.push(state.ratingSession);
   }
+  // Date cards must not be masked by a stale full-playlist session from an older build.
+  // Filter after merging the active session so a legacy parent session cannot be re-added.
+  if (scopeType === 'date') {
+    sessions = sessions.filter((session) => (session.scopeType || 'playlist') === 'date');
+  }
+
+  // A full pass resets progress only for its own scope. This lets a user pause
+  // one date, launch another date, and keep both date-specific progress states.
+  const sessionByTrack = new Map();
+  sessions.forEach((session) => {
+    if (session.mode !== 'full') return;
+    const scopeIds = (session.scopeTrackIds || session.queue || []).map(String);
+    const completed = new Set((session.completedIds || []).map(String));
+    const specificity = session.scopeType === 'date' ? 2 : 1;
+    scopeIds.forEach((id) => {
+      const existing = sessionByTrack.get(id);
+      if (!existing || specificity > existing.specificity || session === state.ratingSession) {
+        sessionByTrack.set(id, { completed: completed.has(id), specificity, session });
+      }
+    });
+  });
+
+  const ratedSet = new Set();
+  uniqueIds.forEach((id) => {
+    const currentPass = sessionByTrack.get(id);
+    if (currentPass) {
+      if (currentPass.completed) ratedSet.add(id);
+    } else if (state.ratings[id]) {
+      ratedSet.add(id);
+    }
+  });
+
+  if (state.currentPlaylist?.id === playlistId && state.currentTrack && state.ratingDirty && state.ratingScoreTouched
+      && uniqueIds.includes(String(state.currentTrack.id))) {
+    ratedSet.add(String(state.currentTrack.id));
+  }
+  return uniqueIds.filter((id) => ratedSet.has(id));
+}
+
+function getRatedProgressForIds(ids, playlistId = state.currentPlaylist?.id, scopeType = 'playlist') {
+  const uniqueIds = [...new Set((ids || []).map(String))].filter((id) => Boolean(getTrack(id)));
+  const rated = getCurrentPassRatedIds(uniqueIds, playlistId, scopeType).length;
   const total = uniqueIds.length;
   return { rated, total, percent: total ? Math.round((rated / total) * 100) : 0 };
 }
 
+function getRatingSummaryForIds(ids, playlistId = state.currentPlaylist?.id, scopeType = 'playlist') {
+  const uniqueIds = [...new Set((ids || []).map(String))].filter((id) => Boolean(getTrack(id)));
+  const ratedIds = getCurrentPassRatedIds(uniqueIds, playlistId, scopeType);
+  const ratings = ratedIds.map((id) => state.ratings[id]).filter(Boolean);
+  const average = ratings.length
+    ? ratings.reduce((sum, rating) => sum + getScore(rating), 0) / ratings.length
+    : null;
+  return {
+    rated: ratedIds.length,
+    total: uniqueIds.length,
+    percent: uniqueIds.length ? Math.round((ratedIds.length / uniqueIds.length) * 100) : 0,
+    average,
+    pinkCount: ratings.filter(isPink).length,
+    complete: uniqueIds.length > 0 && ratedIds.length === uniqueIds.length,
+    ratedIds: new Set(ratedIds)
+  };
+}
+
 function updateTrackProgressIndicators(track = state.currentTrack) {
   if (!track || !state.currentPlaylist) return;
-  const playlistProgress = getRatedProgressForIds(state.currentPlaylist.tracks);
+  const playlistScopeType = state.currentPlaylist.type === 'date' ? 'date' : 'playlist';
+  const playlistProgress = getRatedProgressForIds(state.currentPlaylist.tracks, state.currentPlaylist.id, playlistScopeType);
   elements.trackPlaylistProgressText.textContent = `${playlistProgress.percent}%`;
   elements.trackPlaylistProgressCount.textContent = `${playlistProgress.rated} из ${playlistProgress.total} треков`;
   elements.trackPlaylistProgressFill.style.width = `${playlistProgress.percent}%`;
 
-  const disc = getDiscForTrack(state.currentPlaylist, track.id);
-  elements.trackDiscLabel.hidden = !disc;
-  elements.trackDiscProgressItem.hidden = !disc;
-  if (disc) {
-    elements.trackDiscLabel.textContent = disc.name;
-    const discProgress = getRatedProgressForIds(disc.tracks);
-    elements.trackDiscProgressName.textContent = disc.name.toLocaleUpperCase('ru');
-    elements.trackDiscProgressText.textContent = `${discProgress.percent}%`;
-    elements.trackDiscProgressCount.textContent = `${discProgress.rated} из ${discProgress.total} треков`;
-    elements.trackDiscProgressFill.style.width = `${discProgress.percent}%`;
+  const dateGroup = getDateGroupForTrack(state.currentPlaylist, track.id);
+  const disc = dateGroup ? null : getDiscForTrack(state.currentPlaylist, track.id);
+  const currentGroup = dateGroup || disc;
+  elements.trackDiscLabel.hidden = !currentGroup;
+  elements.trackDiscProgressItem.hidden = !currentGroup;
+  elements.trackDiscLabel.classList.toggle('is-date-label', Boolean(dateGroup));
+  if (currentGroup) {
+    elements.trackDiscLabel.textContent = dateGroup ? formatDateHeading(dateGroup.date) : disc.name;
+    elements.trackDiscProgressName.textContent = dateGroup ? 'ДАТА' : disc.name.toLocaleUpperCase('ru');
+    const groupProgress = getRatedProgressForIds(currentGroup.tracks, state.currentPlaylist.id, dateGroup ? 'date' : 'playlist');
+    elements.trackDiscProgressText.textContent = `${groupProgress.percent}%`;
+    elements.trackDiscProgressCount.textContent = `${groupProgress.rated} из ${groupProgress.total} треков`;
+    elements.trackDiscProgressFill.style.width = `${groupProgress.percent}%`;
   }
+}
+
+function makePlaylistRatingScope(playlist) {
+  return {
+    type: 'playlist',
+    id: String(playlist.id),
+    label: playlist.name,
+    date: null,
+    trackIds: [...new Set(getPlaylistTracks(playlist).map((track) => String(track.id)))]
+  };
+}
+
+function makeDateRatingScope(playlist, group, groupIndex = 0) {
+  const date = String(group?.date || '').trim();
+  return {
+    type: 'date',
+    id: date || `undated_${groupIndex + 1}`,
+    label: date ? formatDateHeading(date) : 'Без даты',
+    date,
+    trackIds: [...new Set((group?.tracks || []).map(String))]
+  };
+}
+
+function normalizeRatingScope(playlist, scope = null) {
+  const fallback = makePlaylistRatingScope(playlist);
+  if (!scope || scope.type !== 'date') return fallback;
+  return {
+    type: 'date',
+    id: String(scope.id || scope.date || 'undated'),
+    label: String(scope.label || (scope.date ? formatDateHeading(scope.date) : 'Без даты')),
+    date: String(scope.date || ''),
+    trackIds: [...new Set((scope.trackIds || []).map(String))]
+  };
+}
+
+function ratingSessionKey(playlistId, scopeType, scopeId) {
+  return `${String(playlistId)}::${scopeType || 'playlist'}::${String(scopeId || playlistId)}`;
 }
 
 function saveRatingSession() {
   if (!state.currentPlaylist || !state.ratingQueue.length) return;
+  const scope = normalizeRatingScope(state.currentPlaylist, state.currentRatingScope);
   const session = {
     playlistId: state.currentPlaylist.id,
+    scopeType: scope.type,
+    scopeId: scope.id,
+    scopeLabel: scope.label,
+    scopeDate: scope.date,
+    scopeTrackIds: [...scope.trackIds],
     queue: [...state.ratingQueue],
     index: state.ratingIndex,
     mode: state.ratingMode || 'normal',
@@ -426,34 +600,94 @@ function saveRatingSession() {
     draft: state.ratingDirty ? readRatingControls() : null,
     draftScoreTouched: state.ratingDirty && state.ratingScoreTouched
   };
+  session.sessionKey = ratingSessionKey(session.playlistId, session.scopeType, session.scopeId);
   state.ratingSession = session;
+  state.ratingSessions = state.ratingSessions || {};
+  state.ratingSessions[session.sessionKey] = session;
+  safeWrite(STORAGE.ratingSessions, state.ratingSessions);
+  // Keep the legacy active-session key for older app builds and smooth migration.
   safeWrite(STORAGE.ratingSession, session);
-  if (elements.resumeRatingHint && state.currentPlaylist) {
+  if (elements.resumeRatingHint && state.currentPlaylist && scope.type === 'playlist') {
     elements.resumeRatingHint.hidden = false;
     elements.resumeRatingHint.textContent = `Сохранён прогресс: трек ${Math.min(state.ratingIndex + 1, state.ratingQueue.length)} из ${state.ratingQueue.length}. Можно продолжить с этого места.`;
   }
 }
 
-function clearRatingSession() {
+function clearRatingSession(options = {}) {
+  const session = state.ratingSession;
+  if (session && !options.preserveStored) {
+    const key = session.sessionKey || ratingSessionKey(
+      session.playlistId,
+      session.scopeType || 'playlist',
+      session.scopeId || session.playlistId
+    );
+    if (state.ratingSessions && state.ratingSessions[key]) {
+      delete state.ratingSessions[key];
+      safeWrite(STORAGE.ratingSessions, state.ratingSessions);
+    }
+    try {
+      const legacy = safeRead(STORAGE.ratingSession, null);
+      if (legacy && legacy.playlistId === session.playlistId
+          && (legacy.sessionKey || ratingSessionKey(legacy.playlistId, legacy.scopeType || 'playlist', legacy.scopeId || legacy.playlistId)) === key) {
+        localStorage.removeItem(STORAGE.ratingSession);
+      }
+    } catch { /* ignore storage errors */ }
+  } else if (session && options.preserveStored) {
+    // Migrate a legacy single-session save into the multi-session map before
+    // switching to another date or to the parent playlist.
+    const key = session.sessionKey || ratingSessionKey(
+      session.playlistId,
+      session.scopeType || 'playlist',
+      session.scopeId || session.playlistId
+    );
+    state.ratingSessions = state.ratingSessions || {};
+    state.ratingSessions[key] = { ...session, sessionKey: key };
+    safeWrite(STORAGE.ratingSessions, state.ratingSessions);
+    // The legacy key is only a pointer to the active slot; the map keeps the save.
+    try { localStorage.removeItem(STORAGE.ratingSession); } catch { /* ignore storage errors */ }
+  }
   state.ratingSession = null;
   state.ratingCompletedIds = [];
   state.ratingMode = 'normal';
   state.pendingRatingMode = null;
-  try { localStorage.removeItem(STORAGE.ratingSession); } catch { /* ignore storage errors */ }
+  state.pendingRatingScope = null;
 }
 
-function getResumableSession(playlist) {
-  const session = state.ratingSession;
-  if (!session || !playlist || session.playlistId !== playlist.id || !Array.isArray(session.queue)) return null;
-  const playlistIds = new Set(getPlaylistTracks(playlist).map((track) => track.id));
-  const queue = session.queue.map(String).filter((id) => playlistIds.has(id));
+function getResumableSession(playlist, requestedScope = null) {
+  const scope = normalizeRatingScope(playlist, requestedScope);
+  const key = ratingSessionKey(playlist.id, scope.type, scope.id);
+  const legacySession = state.ratingSession;
+  const session = state.ratingSessions?.[key]
+    || (legacySession && legacySession.playlistId === playlist.id
+      && (legacySession.sessionKey || ratingSessionKey(legacySession.playlistId, legacySession.scopeType || 'playlist', legacySession.scopeId || legacySession.playlistId)) === key ? legacySession : null)
+    || (() => {
+      const legacy = safeRead(STORAGE.ratingSession, null);
+      if (!legacy || legacy.playlistId !== playlist.id) return null;
+      const legacyKey = legacy.sessionKey || ratingSessionKey(legacy.playlistId, legacy.scopeType || 'playlist', legacy.scopeId || legacy.playlistId);
+      return legacyKey === key ? legacy : null;
+    })();
+  if (!session || !Array.isArray(session.queue)) return null;
+  const validIds = new Set(scope.trackIds);
+  const queue = session.queue.map(String).filter((id) => validIds.has(id) && Boolean(getTrack(id)));
   if (!queue.length || Number(session.index) >= queue.length) return null;
-  return { ...session, queue, index: Math.max(0, Number(session.index) || 0), mode: session.mode || 'normal', completedIds: Array.isArray(session.completedIds) ? session.completedIds.map(String) : [] };
+  return {
+    ...session,
+    sessionKey: key,
+    scopeType: scope.type,
+    scopeId: scope.id,
+    scopeLabel: scope.label,
+    scopeDate: scope.date,
+    scopeTrackIds: scope.trackIds,
+    queue,
+    index: Math.max(0, Number(session.index) || 0),
+    mode: session.mode || 'normal',
+    completedIds: Array.isArray(session.completedIds) ? session.completedIds.map(String) : []
+  };
 }
 
 function updateResumeHint(playlist) {
   if (!elements.resumeRatingHint) return;
-  const session = getResumableSession(playlist);
+  const session = getResumableSession(playlist, makePlaylistRatingScope(playlist));
   elements.resumeRatingHint.hidden = !session;
   if (session) elements.resumeRatingHint.textContent = `Сохранён прогресс: трек ${session.index + 1} из ${session.queue.length}. Нажми «Продолжить оценивание», чтобы вернуться.`;
 }
@@ -568,7 +802,7 @@ function renderPlaylistCards(playlists) {
     title.textContent = playlist.name;
     const meta = document.createElement('p');
     meta.className = 'card-meta';
-    meta.textContent = `${progress.count} ${pluralize(progress.count, 'трек', 'трека', 'треков')}`;
+    meta.textContent = `${progress.count} ${pluralize(progress.count, 'трек', 'трека', 'треков')}${playlist.type === 'date' ? ` · ${playlist.dates.length} ${pluralize(playlist.dates.length, 'дата', 'даты', 'дат')}` : ''}`;
 
     const progressLine = document.createElement('div');
     progressLine.className = 'card-progress-line';
@@ -851,7 +1085,7 @@ function renderPlaylist() {
   const completed = progress.count > 0 && progress.rated === progress.count;
 
   elements.playlistTitle.textContent = playlist.name;
-  elements.playlistMeta.textContent = `${progress.count} ${pluralize(progress.count, 'трек', 'трека', 'треков')}`;
+  elements.playlistMeta.textContent = `${progress.count} ${pluralize(progress.count, 'трек', 'трека', 'треков')}${playlist.type === 'date' ? ` · ${playlist.dates.length} ${pluralize(playlist.dates.length, 'дата', 'даты', 'дат')}` : ''}`;
   setCover(elements.playlistCover, playlist.pfp, 'cover-large');
 
   elements.playlistCompletedStats.hidden = !completed;
@@ -865,11 +1099,135 @@ function renderPlaylist() {
   elements.progressPercent.textContent = `${Math.round(percent)}%`;
   elements.progressFill.style.width = percent >= 99.999 ? '100%' : `${percent}%`;
   elements.playlistTotalTracks.textContent = String(progress.count);
+  const isDatePlaylist = playlist.type === 'date';
+  // Date playlists are evaluated one date at a time. Hide the parent-level
+  // start/continue action so the user always launches a specific date card.
+  elements.startPlaylistRating.hidden = isDatePlaylist;
   elements.startPlaylistRating.disabled = progress.count === 0;
   const resumableSession = getResumableSession(playlist);
   elements.startPlaylistRatingLabel.textContent = resumableSession ? 'Продолжить' : (completed ? 'Переоценить плейлист' : 'Начать оценивание');
   updateResumeHint(playlist);
-  renderPlaylistRankedTracks(playlist, completed);
+  if (isDatePlaylist) elements.resumeRatingHint.hidden = true;
+  renderDiscScoreCards(elements.playlistDiscsSection, elements.playlistDiscsList, playlist, 'playlist');
+  renderPlaylistDateGroups(playlist);
+  renderPlaylistRankedTracks(playlist, completed && playlist.type !== 'date');
+}
+
+function renderPlaylistDateGroups(playlist) {
+  const section = elements.playlistDatesSection;
+  const list = elements.playlistDatesList;
+  if (!section || !list) return;
+  const groups = Array.isArray(playlist?.dates) ? playlist.dates : [];
+  section.hidden = playlist?.type !== 'date' || groups.length === 0;
+  list.replaceChildren();
+  if (section.hidden) return;
+
+  if (elements.playlistDatesCount) {
+    elements.playlistDatesCount.textContent = `${groups.length} ${pluralize(groups.length, 'дата', 'даты', 'дат')}`;
+  }
+
+  groups.forEach((group, groupIndex) => {
+    const tracks = group.tracks.map(getTrack).filter(Boolean);
+    const progress = getRatingSummaryForIds(group.tracks, playlist.id, 'date');
+    const card = document.createElement('section');
+    card.className = `date-group-card${progress.complete ? ' is-complete' : ''}${progress.pinkCount ? ' has-pink' : ''}`;
+
+    const heading = document.createElement('div');
+    heading.className = 'date-group-header';
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'date-group-title-wrap';
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'date-group-index';
+    eyebrow.textContent = `ДАТА ${String(groupIndex + 1).padStart(2, '0')}`;
+    const title = document.createElement('h3');
+    title.textContent = group.date ? formatDateHeading(group.date) : 'Без даты';
+    const summary = document.createElement('p');
+    summary.textContent = `${tracks.length} ${pluralize(tracks.length, 'трек', 'трека', 'треков')} · ${progress.rated} из ${progress.total} оценено`;
+    titleWrap.append(eyebrow, title, summary);
+
+    const scoreWrap = document.createElement('div');
+    scoreWrap.className = `date-group-score${progress.pinkCount ? ' is-pink' : ''}`;
+    const score = document.createElement('strong');
+    score.textContent = progress.complete && progress.average !== null ? formatScore(progress.average) : '—';
+    const scoreCaption = document.createElement('small');
+    scoreCaption.textContent = progress.complete ? 'СРЕДНЯЯ ОЦЕНКА' : 'ПОСЛЕ ЗАВЕРШЕНИЯ';
+    scoreWrap.append(score, scoreCaption);
+    heading.append(titleWrap, scoreWrap);
+
+    const progressRow = document.createElement('div');
+    progressRow.className = 'date-group-progress-row';
+    const progressMeta = document.createElement('span');
+    progressMeta.textContent = 'Прогресс даты';
+    const progressValue = document.createElement('strong');
+    progressValue.textContent = `${progress.percent}%`;
+    progressRow.append(progressMeta, progressValue);
+    const progressTrack = document.createElement('div');
+    progressTrack.className = 'date-group-progress-track';
+    const progressFill = document.createElement('span');
+    progressFill.style.width = `${progress.percent}%`;
+    progressTrack.append(progressFill);
+
+    const trackList = document.createElement('div');
+    trackList.className = 'date-group-track-list';
+    tracks.forEach((track, trackIndex) => {
+      const rating = state.ratings[track.id] || null;
+      const countedThisPass = progress.ratedIds.has(String(track.id));
+      const pink = rating ? isPink(rating) : false;
+      const parts = splitArtistTitle(track.title);
+      const row = document.createElement('article');
+      row.className = `date-track-row${pink ? ' is-pink' : ''}${!rating ? ' is-unrated' : ''}`;
+      const number = document.createElement('span');
+      number.className = 'date-track-number';
+      number.textContent = String(trackIndex + 1).padStart(2, '0');
+      const cover = makeCoverNode(track, 'date-track-cover');
+      const info = document.createElement('div');
+      info.className = 'date-track-info';
+      const trackTitle = document.createElement('strong');
+      trackTitle.textContent = parts.title;
+      const artist = document.createElement('span');
+      artist.textContent = parts.artist;
+      const plays = document.createElement('small');
+      plays.textContent = `${formatCount(trackPlays(track))} прослушиваний`;
+      info.append(trackTitle, artist, plays);
+      const ratingBox = document.createElement('div');
+      ratingBox.className = `date-track-rating${pink ? ' is-pink' : ''}${rating && !countedThisPass ? ' is-previous' : ''}`;
+      const ratingValue = document.createElement('strong');
+      ratingValue.textContent = rating ? formatScore(getScore(rating)) : '—';
+      const ratingLabel = document.createElement('small');
+      ratingLabel.textContent = rating ? (countedThisPass ? 'ИТОГО / 72' : 'ПРЕЖНЯЯ ОЦЕНКА') : 'НЕ ОЦЕНЁН';
+      ratingBox.append(ratingValue, ratingLabel);
+      if (pink) {
+        const badge = document.createElement('span');
+        badge.className = 'date-track-pink-badge';
+        badge.textContent = 'PINK';
+        ratingBox.append(badge);
+      }
+      row.append(number, cover, info, ratingBox);
+      trackList.append(row);
+    });
+
+    const scope = makeDateRatingScope(playlist, group, groupIndex);
+    const resumable = getResumableSession(playlist, scope);
+    const savedCount = scope.trackIds.filter((id) => Boolean(state.ratings[id])).length;
+    const action = document.createElement('button');
+    action.type = 'button';
+    const actionState = resumable ? 'is-resumable' : (progress.complete ? 'is-complete' : (savedCount > 0 ? 'is-partial' : 'is-new'));
+    action.className = `date-group-start-button ${actionState}`;
+    action.textContent = resumable
+      ? 'Продолжить оценивание'
+      : (progress.complete ? 'Переоценить дату' : 'Оценить дату');
+    action.title = resumable
+      ? `Продолжить дату ${scope.label} с сохранённого трека`
+      : `Оценить только дату ${scope.label}`;
+    action.setAttribute('aria-label', `${action.textContent}: ${scope.label}`);
+    action.addEventListener('click', () => startDateRating(group, groupIndex));
+
+    // Keep the action beside the date title and score, so every date reads as
+    // its own playlist with its own start/continue/retake button.
+    heading.append(action);
+    card.append(heading, progressRow, progressTrack, trackList);
+    list.append(card);
+  });
 }
 
 function renderPlaylistRankedTracks(playlist, completed) {
@@ -955,20 +1313,32 @@ function shuffle(items) {
   return result;
 }
 
-function buildRatingQueue(playlist, randomOverride = null, scope = 'normal') {
-  let tracks = getPlaylistTracks(playlist).map((track) => String(track.id));
-  if (scope === 'new') tracks = tracks.filter((id) => !state.ratings[id]);
-  const mode = randomOverride === null ? Number(playlist.random) : Number(randomOverride);
-  if (mode === 1) tracks = shuffle(tracks);
+function buildRatingQueue(playlist, randomOverride = null, mode = 'normal', ratingScope = null) {
+  const scope = normalizeRatingScope(playlist, ratingScope);
+  let tracks = [...scope.trackIds];
+  if (mode === 'new') tracks = tracks.filter((id) => !state.ratings[id]);
+  const orderMode = randomOverride === null ? Number(playlist.random) : Number(randomOverride);
+  if (orderMode === 1) tracks = shuffle(tracks);
   return tracks;
 }
 
 function resumePlaylistRating(session) {
   if (!session) return false;
+  state.ratingSession = session;
+  state.ratingSessions = state.ratingSessions || {};
+  if (session.sessionKey) state.ratingSessions[session.sessionKey] = session;
   state.ratingQueue = session.queue;
   state.ratingIndex = session.index;
   state.ratingMode = session.mode || 'normal';
   state.ratingCompletedIds = [...(session.completedIds || [])];
+  state.currentRatingScope = {
+    type: session.scopeType || 'playlist',
+    id: String(session.scopeId || state.currentPlaylist?.id || ''),
+    label: String(session.scopeLabel || state.currentPlaylist?.name || ''),
+    date: String(session.scopeDate || ''),
+    trackIds: [...(session.scopeTrackIds || session.queue).map(String)]
+  };
+  state.pendingRatingScope = null;
   state.ratingDirty = false;
   state.ratingScoreTouched = false;
   elements.orderChoiceModal.hidden = true;
@@ -980,75 +1350,114 @@ function resumePlaylistRating(session) {
   return true;
 }
 
-function showRatingModeChoice() {
+function showRatingModeChoice(ratingScope = null) {
   if (!state.currentPlaylist) return;
-  const ids = [...new Set(getPlaylistTracks(state.currentPlaylist).map((track) => String(track.id)))];
+  const scope = normalizeRatingScope(state.currentPlaylist, ratingScope);
+  state.pendingRatingScope = scope;
+  const ids = [...new Set(scope.trackIds)];
   const ratedCount = ids.filter((id) => Boolean(state.ratings[id])).length;
   const newCount = ids.length - ratedCount;
+  const scopeNoun = scope.type === 'date' ? 'дату' : 'плейлист';
   const modeTitle = $('ratingModeTitle');
-  if (modeTitle) modeTitle.textContent = ratedCount === ids.length ? 'Переоценить плейлист?' : 'Как оценим плейлист?';
+  if (modeTitle) modeTitle.textContent = ratedCount === ids.length ? `Переоценить ${scopeNoun}?` : `Как оценим ${scope.type === 'date' ? 'дату' : 'плейлист'}?`;
   if (elements.ratingModeDescription) {
+    const subject = scope.type === 'date' ? `дату «${scope.label}»` : `плейлист «${state.currentPlaylist.name}»`;
     elements.ratingModeDescription.textContent = ratedCount === ids.length
-      ? 'Внимание: при полной переоценке ты заново выставишь оценку каждому треку. Старые баллы останутся на ползунках как ориентир, но прогресс этого прохождения начнётся с нуля.'
-      : 'Можно пройти все треки заново или оценить только новые композиции. При полной переоценке старые баллы останутся на ползунках как ориентир, но прогресс начнётся с нуля.';
+      ? `Внимание: ты заново выставишь оценку каждому треку в ${subject}. Старые баллы останутся на ползунках как ориентир, но прогресс этого прохождения начнётся с нуля.`
+      : `Можно пройти все треки в ${subject} заново или оценить только новые композиции. При полной переоценке старые баллы останутся на ползунках как ориентир, но прогресс начнётся с нуля.`;
   }
   elements.ratingModeNewCount.textContent = `Новых треков без оценки: ${newCount}`;
   elements.ratingModeNewButton.disabled = newCount === 0;
-  elements.ratingModeNewButton.title = newCount === 0 ? 'В этом плейлисте нет новых треков' : 'Оценить только композиции без оценки';
+  elements.ratingModeNewButton.title = newCount === 0 ? 'В этой подборке нет новых треков' : 'Оценить только композиции без оценки';
   elements.ratingModeModal.hidden = false;
 }
 
-function startFreshRating(scope = 'normal', randomOverride = null) {
+function startFreshRating(mode = 'normal', randomOverride = null, ratingScope = null) {
   if (!state.currentPlaylist) return;
-  const queue = buildRatingQueue(state.currentPlaylist, randomOverride, scope);
+  const scope = normalizeRatingScope(state.currentPlaylist, ratingScope || state.pendingRatingScope);
+  const queue = buildRatingQueue(state.currentPlaylist, randomOverride, mode, scope);
   if (!queue.length) {
     elements.ratingModeModal.hidden = false;
-    if (elements.ratingModeDescription) elements.ratingModeDescription.textContent = 'В этом плейлисте нет новых композиций без оценки.';
+    if (elements.ratingModeDescription) elements.ratingModeDescription.textContent = `В ${scope.type === 'date' ? `дате «${scope.label}»` : 'этом плейлисте'} нет новых композиций без оценки.`;
     elements.ratingModeNewButton.disabled = true;
     elements.ratingModeNewCount.textContent = 'Новых треков без оценки: 0';
     return;
   }
-  clearRatingSession();
-  state.ratingMode = scope;
+  clearRatingSession({ preserveStored: true });
+  state.currentRatingScope = scope;
+  state.ratingMode = mode;
   state.ratingCompletedIds = [];
   state.ratingQueue = queue;
   state.ratingIndex = 0;
   state.ratingDirty = false;
   state.ratingScoreTouched = false;
   state.pendingRatingMode = null;
+  state.pendingRatingScope = null;
   elements.ratingModeModal.hidden = true;
   elements.orderChoiceModal.hidden = true;
   saveRatingSession();
   openQueuedTrack();
 }
 
-function beginPlaylistRating(scope = 'normal') {
+function beginPlaylistRating(mode = 'normal', ratingScope = null) {
   if (!state.currentPlaylist) return;
-  state.pendingRatingMode = scope;
+  const scope = normalizeRatingScope(state.currentPlaylist, ratingScope || state.pendingRatingScope);
+  state.pendingRatingMode = mode;
+  state.pendingRatingScope = scope;
   const randomMode = Number(state.currentPlaylist.random);
   if (randomMode === 2) {
     elements.ratingModeModal.hidden = true;
     if (elements.orderRandomCheckbox) elements.orderRandomCheckbox.checked = false;
+    if (elements.orderChoiceTitle) {
+      elements.orderChoiceTitle.textContent = scope.type === 'date'
+        ? `Как пройти дату ${scope.label}?`
+        : 'Как пройти плейлист?';
+    }
+    if (elements.orderChoiceDescription) {
+      elements.orderChoiceDescription.textContent = scope.type === 'date'
+        ? `Выбери порядок прохождения даты «${scope.label}». В очередь попадут только треки этой даты.`
+        : 'Выбери порядок прохождения. Если случайный порядок выключен, треки будут идти так, как записаны в плейлисте. Повторов не будет.';
+    }
     elements.orderChoiceModal.hidden = false;
     return;
   }
-  startFreshRating(scope, randomMode === 1 ? 1 : 0);
+  startFreshRating(mode, randomMode === 1 ? 1 : 0, scope);
 }
 
 function startPlaylistRating() {
   if (!state.currentPlaylist) return;
-  const resumable = getResumableSession(state.currentPlaylist);
+  const scope = makePlaylistRatingScope(state.currentPlaylist);
+  const resumable = getResumableSession(state.currentPlaylist, scope);
   if (resumable) {
     resumePlaylistRating(resumable);
     return;
   }
 
-  const hasSavedRatings = getPlaylistTracks(state.currentPlaylist).some((track) => Boolean(state.ratings[track.id]));
+  const hasSavedRatings = scope.trackIds.some((id) => Boolean(state.ratings[id]));
   if (hasSavedRatings) {
-    showRatingModeChoice();
+    showRatingModeChoice(scope);
     return;
   }
-  beginPlaylistRating('normal');
+  beginPlaylistRating('normal', scope);
+}
+
+function startDateRating(group, groupIndex = 0) {
+  if (!state.currentPlaylist || !group) return;
+  const scope = makeDateRatingScope(state.currentPlaylist, group, groupIndex);
+  if (!scope.trackIds.length) return;
+
+  const resumable = getResumableSession(state.currentPlaylist, scope);
+  if (resumable) {
+    resumePlaylistRating(resumable);
+    return;
+  }
+
+  const hasSavedRatings = scope.trackIds.some((id) => Boolean(state.ratings[id]));
+  if (hasSavedRatings) {
+    showRatingModeChoice(scope);
+    return;
+  }
+  beginPlaylistRating('normal', scope);
 }
 
 function openQueuedTrack(draftOverride = null, draftScoreTouched = false) {
@@ -1349,7 +1758,18 @@ function renderResults() {
   const playlist = state.currentPlaylist;
   if (!playlist) return;
 
-  const tracks = getPlaylistTracks(playlist);
+  const resultScope = normalizeRatingScope(playlist, state.currentRatingScope);
+  let resultIds = resultScope.type === 'date' ? resultScope.trackIds : playlist.tracks;
+  // Recover the date's track IDs from the playlist definition if a stale session
+  // snapshot contains an empty scopeTrackIds array.
+  if (resultScope.type === 'date' && (!resultIds || resultIds.length === 0)) {
+    const matchingGroup = (playlist.dates || []).find((group, index) => {
+      const groupId = group.date || `undated_${index + 1}`;
+      return String(groupId) === String(resultScope.id);
+    });
+    if (matchingGroup) resultIds = matchingGroup.tracks;
+  }
+  const tracks = [...new Set((resultIds || []).map(String))].map(getTrack).filter(Boolean);
   const ratedTracks = tracks
     .map((track) => ({ track, rating: state.ratings[track.id] || null }))
     .filter((entry) => entry.rating);
@@ -1359,15 +1779,26 @@ function renderResults() {
   const pinkTracks = ratedTracks.filter((entry) => isPink(entry.rating));
   const best = ratedTracks.slice().sort((a, b) => getScore(b.rating) - getScore(a.rating))[0] || null;
 
-  elements.resultsPlaylistName.textContent = playlist.name;
+  elements.resultsPlaylistName.textContent = resultScope.type === 'date'
+    ? `${playlist.name} · ${resultScope.label}`
+    : playlist.name;
   setCover(elements.resultsPlaylistCover, playlist.pfp, 'results-playlist-cover');
-  elements.resultsDescription.textContent = `${tracks.length} ${pluralize(tracks.length, 'трек', 'трека', 'треков')} · итоги текущего оценивания`;
+  elements.resultsDescription.textContent = resultScope.type === 'date'
+    ? `${resultScope.label} · ${tracks.length} ${pluralize(tracks.length, 'трек', 'трека', 'треков')} · итоги оценки даты`
+    : `${tracks.length} ${pluralize(tracks.length, 'трек', 'трека', 'треков')} · итоги текущего оценивания`;
+  elements.resultsRetakeButton.textContent = resultScope.type === 'date' ? 'Переоценить эту дату' : 'Переоценить весь плейлист';
   elements.resultsAverage.textContent = average === null ? '—' : formatScore(average);
   elements.resultsRated.textContent = `${ratedTracks.length} / ${tracks.length}`;
   elements.resultsPink.textContent = String(pinkTracks.length);
   elements.resultsBest.textContent = best ? formatScore(getScore(best.rating)) : '—';
   elements.resultsBestName.textContent = best ? best.track.title : 'Пока нет оценок';
   elements.resultsTrackCount.textContent = `${ratedTracks.length} из ${tracks.length} оценено`;
+  if (resultScope.type === 'date') {
+    if (elements.resultsDiscsSection) elements.resultsDiscsSection.hidden = true;
+    if (elements.resultsDiscsList) elements.resultsDiscsList.replaceChildren();
+  } else {
+    renderDiscScoreCards(elements.resultsDiscsSection, elements.resultsDiscsList, playlist, 'results');
+  }
 
   elements.resultsCriteria.replaceChildren();
   criteria.forEach((criterion) => {
@@ -1476,6 +1907,55 @@ function parseTracksFile(text, audioPaths) {
   return tracks;
 }
 
+function normalizePlaylistDate(value, playlistName) {
+  const raw = String(value || '').trim();
+  const match = raw.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  if (!match) {
+    throw new Error(`В плейлисте «${playlistName}» дата «${raw || '(пусто)'}» должна быть в формате ДД.ММ.ГГГГ, например 04.12.2026.`);
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const daysInMonth = month >= 1 && month <= 12 ? new Date(Date.UTC(year, month, 0)).getUTCDate() : 0;
+  if (year < 1 || day < 1 || day > daysInMonth) {
+    throw new Error(`В плейлисте «${playlistName}» указана несуществующая дата «${raw}».`);
+  }
+  return { value: `${match[1]}.${match[2]}.${match[3]}`, sortKey: year * 10000 + month * 100 + day };
+}
+
+function normalizePlaylistDates(rawDates, declaredTrackIds, playlistName) {
+  if (!Array.isArray(rawDates) || rawDates.length === 0) {
+    throw new Error(`У плейлиста «${playlistName}» указан type: "date", но нет массива dates. Добавь dates с датой и ID треков.`);
+  }
+
+  const byDate = new Map();
+  const assignedTrackDates = new Map();
+  rawDates.forEach((entry) => {
+    const parsedDate = normalizePlaylistDate(entry?.date, playlistName);
+    const ids = expandTrackIds(entry?.tracks);
+    if (!ids.length) throw new Error(`В плейлисте «${playlistName}» для даты ${parsedDate.value} не указаны треки.`);
+    let group = byDate.get(parsedDate.value);
+    if (!group) {
+      group = { date: parsedDate.value, sortKey: parsedDate.sortKey, tracks: [] };
+      byDate.set(parsedDate.value, group);
+    }
+    ids.forEach((id) => {
+      const previousDate = assignedTrackDates.get(id);
+      if (previousDate && previousDate !== parsedDate.value) {
+        throw new Error(`Трек ID ${id} в плейлисте «${playlistName}» указан сразу в двух датах: ${previousDate} и ${parsedDate.value}. Каждый трек должен относиться только к одной дате.`);
+      }
+      assignedTrackDates.set(id, parsedDate.value);
+      if (!group.tracks.includes(id)) group.tracks.push(id);
+    });
+  });
+
+  const groups = [...byDate.values()].sort((a, b) => a.sortKey - b.sortKey);
+  const assigned = new Set(groups.flatMap((group) => group.tracks));
+  const unassigned = (declaredTrackIds || []).filter((id) => !assigned.has(id));
+  if (unassigned.length) groups.push({ date: '', sortKey: Number.MAX_SAFE_INTEGER, tracks: unassigned });
+  return groups.map(({ date, tracks }) => ({ date, tracks }));
+}
+
 function parsePlaylistsFile(text) {
   const parsed = JSON.parse(text);
   const raw = Array.isArray(parsed) ? parsed : parsed.playlists;
@@ -1490,20 +1970,32 @@ function parsePlaylistsFile(text) {
   }));
 
   const playlists = raw.map((playlist, index) => {
+    const id = String(playlist.id || `playlist_${index + 1}`);
+    const name = String(playlist.name || `Плейлист ${index + 1}`);
+    const type = String(playlist.type || 'basic').trim().toLowerCase() === 'date' ? 'date' : 'basic';
     const discs = Array.isArray(playlist.discs) ? playlist.discs.map((disc, discIndex) => ({
       id: String(disc.id || `disc_${discIndex + 1}`),
       name: String(disc.name || `Диск ${discIndex + 1}`),
       tracks: expandTrackIds(disc.tracks)
     })) : [];
-    const listedTracks = expandTrackIds(playlist.tracks);
-    const discTracks = discs.flatMap((disc) => disc.tracks);
-    const trackIds = listedTracks.length ? listedTracks : [...new Set(discTracks)];
+    const declaredTrackIds = expandTrackIds(playlist.tracks);
+    let dates = [];
+    let trackIds;
+    if (type === 'date') {
+      dates = normalizePlaylistDates(playlist.dates, declaredTrackIds, name);
+      trackIds = dates.flatMap((group) => group.tracks);
+    } else {
+      const discTrackIds = discs.flatMap((disc) => disc.tracks);
+      trackIds = declaredTrackIds.length ? declaredTrackIds : [...new Set(discTrackIds)];
+    }
     return {
-      id: String(playlist.id || `playlist_${index + 1}`),
-      name: String(playlist.name || `Плейлист ${index + 1}`),
+      id,
+      name,
+      type,
       pfp: resolveAssetUrl('playlists', playlist.pfp),
-      tracks: trackIds,
+      tracks: [...new Set(trackIds)],
       discs,
+      dates,
       random: [0, 1, 2].includes(Number(playlist.random)) ? Number(playlist.random) : 0,
       category: String(playlist.category || playlist.categoryId || 'uncategorized')
     };
@@ -1856,17 +2348,17 @@ function init() {
   elements.startPlaylistRating.addEventListener('click', () => startPlaylistRating());
   elements.nextTrackButton.addEventListener('click', navigateQueue);
   if (elements.ratingModeAllButton) {
-    elements.ratingModeAllButton.addEventListener('click', () => beginPlaylistRating('full'));
+    elements.ratingModeAllButton.addEventListener('click', () => beginPlaylistRating('full', state.pendingRatingScope));
   }
   if (elements.ratingModeNewButton) {
-    elements.ratingModeNewButton.addEventListener('click', () => beginPlaylistRating('new'));
+    elements.ratingModeNewButton.addEventListener('click', () => beginPlaylistRating('new', state.pendingRatingScope));
   }
   if (elements.ratingModeCancelButton) {
-    elements.ratingModeCancelButton.addEventListener('click', () => { elements.ratingModeModal.hidden = true; });
+    elements.ratingModeCancelButton.addEventListener('click', () => { elements.ratingModeModal.hidden = true; state.pendingRatingScope = null; });
   }
   if (elements.ratingModeModal) {
     elements.ratingModeModal.addEventListener('click', (event) => {
-      if (event.target === elements.ratingModeModal) elements.ratingModeModal.hidden = true;
+      if (event.target === elements.ratingModeModal) { elements.ratingModeModal.hidden = true; state.pendingRatingScope = null; }
     });
   }
   elements.exitRatingButton.addEventListener('click', () => {
@@ -1883,7 +2375,7 @@ function init() {
       showView('playlists');
     }
   });
-  elements.resultsRetakeButton.addEventListener('click', () => showRatingModeChoice());
+  elements.resultsRetakeButton.addEventListener('click', () => showRatingModeChoice(state.currentRatingScope || (state.currentPlaylist ? makePlaylistRatingScope(state.currentPlaylist) : null)));
   // Current order modal uses one Start button and a checkbox. Older builds
   // had two separate buttons; binding those removed IDs stopped init() before
   // project data could load. Keep the optional lookup guarded for compatibility.
@@ -1892,17 +2384,18 @@ function init() {
   if (orderStartButton) {
     orderStartButton.addEventListener('click', () => {
       const useRandomOrder = Boolean(orderRandomCheckbox && orderRandomCheckbox.checked);
-      const scope = state.pendingRatingMode || 'normal';
-      startFreshRating(scope, useRandomOrder ? 1 : 0);
+      const mode = state.pendingRatingMode || 'normal';
+      startFreshRating(mode, useRandomOrder ? 1 : 0, state.pendingRatingScope);
     });
   }
   $('orderCancelButton').addEventListener('click', () => {
     elements.orderChoiceModal.hidden = true;
     state.pendingRatingMode = null;
+    state.pendingRatingScope = null;
   });
   $('pinkIntroContinue').addEventListener('click', () => closePinkIntro(true));
   $('pinkIntroModal').addEventListener('click', (event) => { if (event.target === elements.pinkIntroModal) closePinkIntro(false); });
-  $('orderChoiceModal').addEventListener('click', (event) => { if (event.target === elements.orderChoiceModal) { elements.orderChoiceModal.hidden = true; state.pendingRatingMode = null; } });
+  $('orderChoiceModal').addEventListener('click', (event) => { if (event.target === elements.orderChoiceModal) { elements.orderChoiceModal.hidden = true; state.pendingRatingMode = null; state.pendingRatingScope = null; } });
   elements.resultsBackButton.addEventListener('click', () => { if (!state.currentPlaylist) return goEvaluate(); renderPlaylist(); showView('playlist'); });
   criteria.forEach((item) => {
     item.range.addEventListener('input', () => {

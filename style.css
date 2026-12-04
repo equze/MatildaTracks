@@ -3250,3 +3250,185 @@ body { font-size: 15px; }
   #trackView .track-disc-label { min-height:40px; margin:6px auto 10px; padding:9px 17px; font-size:17px; }
   #trackView .track-progress-label strong { font-size:16px; }
 }
+
+
+/* v2.2.0 — date-based playlist groups */
+#playlistView .date-groups-section {
+  margin-top: 24px;
+  padding: clamp(16px, 2.2vw, 23px);
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.018));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 18px 48px rgba(0,0,0,.13);
+  backdrop-filter: blur(18px);
+}
+#playlistView .date-groups-section[hidden] { display:none !important; }
+#playlistView .date-groups-heading {
+  display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:18px;
+}
+#playlistView .date-groups-heading .eyebrow { margin-bottom:6px; color:#c28eab; }
+#playlistView .date-groups-heading h2 { margin:0; color:var(--text); font-size:clamp(22px,2.4vw,29px); letter-spacing:-.04em; }
+#playlistView .date-groups-heading p:not(.eyebrow) { margin:6px 0 0; color:var(--muted); font-size:13px; }
+#playlistView .date-groups-count {
+  flex:0 0 auto; padding:7px 11px; border:1px solid rgba(229,141,187,.2); border-radius:999px;
+  background:rgba(229,141,187,.07); color:#e7b5cf; font-size:12px; font-weight:700;
+}
+#playlistView .date-groups-list { display:grid; gap:14px; }
+#playlistView .date-group-card {
+  min-width:0; padding:17px; border:1px solid rgba(255,255,255,.075); border-radius:18px;
+  background:rgba(10,10,14,.2); box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+}
+#playlistView .date-group-card.is-complete { border-color:rgba(157,203,177,.17); }
+#playlistView .date-group-card.has-pink { background:linear-gradient(120deg,rgba(229,141,187,.055),rgba(10,10,14,.18) 56%); }
+#playlistView .date-group-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:12px; }
+#playlistView .date-group-title-wrap { min-width:0; }
+#playlistView .date-group-index { display:block; margin-bottom:5px; color:#a98aa0; font-size:9px; font-weight:800; letter-spacing:.16em; }
+#playlistView .date-group-title-wrap h3 { margin:0; color:#f5f0f6; font-family:Manrope,sans-serif; font-size:clamp(20px,2vw,25px); font-weight:800; letter-spacing:-.7px; }
+#playlistView .date-group-title-wrap p { margin:5px 0 0; color:#98929f; font-size:12px; }
+#playlistView .date-group-score { flex:0 0 auto; display:flex; align-items:flex-end; gap:4px; padding:9px 12px; border:1px solid rgba(255,255,255,.08); border-radius:13px; background:rgba(255,255,255,.035); }
+#playlistView .date-group-score strong { color:#eee8f0; font-family:Manrope,sans-serif; font-size:25px; font-weight:850; line-height:1; }
+#playlistView .date-group-score small { padding-bottom:2px; color:#8f8995; font-size:10px; }
+#playlistView .date-group-score.is-pink { border-color:rgba(229,141,187,.25); background:rgba(229,141,187,.075); }
+#playlistView .date-group-score.is-pink strong { color:#f0b5d1; text-shadow:0 0 17px rgba(229,141,187,.18); }
+#playlistView .date-group-progress-row { display:flex; justify-content:space-between; gap:12px; margin:11px 0 6px; color:#96909c; font-size:11px; }
+#playlistView .date-group-progress-row strong { color:#d5cbd8; font-variant-numeric:tabular-nums; }
+#playlistView .date-group-progress-track { height:6px; overflow:hidden; border-radius:999px; background:rgba(255,255,255,.09); }
+#playlistView .date-group-progress-track span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#bd739d,#eca6c9); box-shadow:0 0 12px rgba(229,141,187,.2); }
+#playlistView .date-group-track-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:9px; margin-top:14px; }
+#playlistView .date-track-row {
+  display:grid; grid-template-columns:22px 58px minmax(0,1fr) auto; align-items:center; gap:10px; min-width:0;
+  padding:9px 10px; border:1px solid rgba(255,255,255,.065); border-radius:14px;
+  background:rgba(255,255,255,.025); transition:border-color .16s ease,background .16s ease;
+}
+#playlistView .date-track-row.is-pink { border-color:rgba(229,141,187,.2); background:linear-gradient(110deg,rgba(229,141,187,.075),rgba(255,255,255,.02)); }
+#playlistView .date-track-number { color:#716a77; font-size:10px; font-weight:800; font-variant-numeric:tabular-nums; text-align:center; }
+#playlistView .date-track-cover { display:block; width:58px; height:58px; border-radius:10px; }
+#playlistView .date-track-info { display:flex; min-width:0; flex-direction:column; gap:3px; }
+#playlistView .date-track-info strong { overflow:hidden; color:#f0ebf2; font-size:13px; font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+#playlistView .date-track-info span { overflow:hidden; color:#aaa3b0; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+#playlistView .date-track-info small { color:#87818d; font-size:10px; }
+#playlistView .date-track-rating { position:relative; display:flex; min-width:58px; flex-direction:column; align-items:flex-end; gap:2px; padding:7px 8px; border:1px solid rgba(255,255,255,.07); border-radius:10px; background:rgba(255,255,255,.025); }
+#playlistView .date-track-rating strong { color:#eae5ed; font-family:Manrope,sans-serif; font-size:16px; font-weight:850; font-variant-numeric:tabular-nums; }
+#playlistView .date-track-rating small { color:#88818e; font-size:8px; font-weight:800; letter-spacing:.05em; text-align:right; }
+#playlistView .date-track-rating.is-pink { border-color:rgba(229,141,187,.28); background:rgba(229,141,187,.09); }
+#playlistView .date-track-rating.is-pink strong { color:#f1b3d0; }
+#playlistView .date-track-rating.is-previous { opacity:.76; }
+#playlistView .date-track-pink-badge { margin-top:2px; color:#f0a8ca; font-size:8px; font-weight:900; letter-spacing:.12em; }
+#trackView .track-disc-label.is-date-label { border-color:rgba(229,141,187,.52); background:linear-gradient(135deg,rgba(229,141,187,.3),rgba(255,255,255,.09)); box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 7px 24px rgba(205,105,159,.22); }
+
+/* Per-disc score cards are shared by playlist and results screens. */
+.disc-score-card { min-width:0; padding:15px; border:1px solid rgba(255,255,255,.075); border-radius:16px; background:rgba(255,255,255,.025); }
+.disc-score-card.is-complete { border-color:rgba(157,203,177,.18); }
+.disc-score-card.has-pink { background:linear-gradient(120deg,rgba(229,141,187,.06),rgba(255,255,255,.02)); }
+.disc-score-card-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.disc-score-identity { min-width:0; }
+.disc-score-index { display:block; margin-bottom:4px; color:#a98aa0; font-size:9px; font-weight:800; letter-spacing:.14em; }
+.disc-score-identity h3 { margin:0; color:#f1ebf3; font-family:Manrope,sans-serif; font-size:17px; font-weight:800; }
+.disc-score-value { display:flex; align-items:baseline; gap:4px; white-space:nowrap; }
+.disc-score-value strong { color:#eae4ee; font-family:Manrope,sans-serif; font-size:24px; font-weight:850; }
+.disc-score-value small { color:#89818e; font-size:10px; }
+.disc-score-value.is-pink strong { color:#f0b2ce; }
+.disc-score-meta { display:flex; justify-content:space-between; gap:10px; margin:10px 0 7px; color:#99919e; font-size:11px; }
+.disc-score-progress { height:6px; overflow:hidden; border-radius:999px; background:rgba(255,255,255,.09); }
+.disc-score-progress span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#bd739d,#eca6c9); }
+@media (max-width:760px) {
+  #playlistView .date-groups-section { margin-top:17px; padding:13px; border-radius:18px; }
+  #playlistView .date-groups-heading { align-items:flex-start; flex-direction:column; margin-bottom:12px; }
+  #playlistView .date-group-card { padding:12px; border-radius:15px; }
+  #playlistView .date-group-header { align-items:flex-start; }
+  #playlistView .date-group-title-wrap h3 { font-size:19px; }
+  #playlistView .date-group-score { padding:7px 9px; }
+  #playlistView .date-group-score strong { font-size:21px; }
+  #playlistView .date-group-track-list { grid-template-columns:minmax(0,1fr); gap:7px; }
+  #playlistView .date-track-row { grid-template-columns:18px 52px minmax(0,1fr) auto; gap:7px; padding:8px; }
+  #playlistView .date-track-cover { width:52px; height:52px; }
+}
+
+/* v2.2.1 — launch each date as an independent rating playlist */
+#playlistView .date-group-start-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 43px;
+  margin-top: 13px;
+  padding: 10px 16px;
+  border: 1px solid rgba(224, 139, 183, .28);
+  border-radius: 13px;
+  color: #f3d9e7;
+  background: linear-gradient(115deg, rgba(207, 119, 164, .16), rgba(255,255,255,.045));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 5px 16px rgba(0,0,0,.1);
+  font: 700 13px/1.2 Manrope, sans-serif;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+#playlistView .date-group-start-button:hover {
+  border-color: rgba(235, 159, 197, .48);
+  background: linear-gradient(115deg, rgba(207, 119, 164, .24), rgba(255,255,255,.07));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.11), 0 7px 19px rgba(190, 104, 151, .12);
+}
+#playlistView .date-group-start-button:focus-visible {
+  outline: 2px solid rgba(235, 159, 197, .72);
+  outline-offset: 3px;
+}
+@media (max-width:760px) {
+  #playlistView .date-group-start-button { min-height: 45px; font-size: 13px; }
+}
+
+/* v2.2.2 — each date is an independently actionable mini-playlist */
+#playlistView .start-button[hidden] { display:none !important; }
+#playlistView .date-group-header {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:14px;
+}
+#playlistView .date-group-start-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:auto;
+  min-width:190px;
+  min-height:44px;
+  margin:0;
+  padding:11px 17px;
+  border:1px solid rgba(226,145,188,.34);
+  border-radius:14px;
+  color:#ffeaf4;
+  background:linear-gradient(125deg,rgba(213,125,170,.25),rgba(255,255,255,.065));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 5px 18px rgba(190,104,151,.10);
+  font:750 13px/1.2 Manrope,sans-serif;
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+#playlistView .date-group-start-button:hover {
+  border-color:rgba(242,171,205,.6);
+  background:linear-gradient(125deg,rgba(213,125,170,.34),rgba(255,255,255,.09));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 7px 21px rgba(190,104,151,.16);
+}
+#playlistView .date-group-start-button.is-resumable {
+  border-color:rgba(153,205,177,.35);
+  color:#def1e4;
+  background:linear-gradient(125deg,rgba(110,166,135,.19),rgba(255,255,255,.055));
+}
+#playlistView .date-group-start-button.is-complete {
+  border-color:rgba(225,148,190,.42);
+  background:linear-gradient(125deg,rgba(206,117,166,.29),rgba(255,255,255,.075));
+}
+#playlistView .date-group-start-button:focus-visible {
+  outline:2px solid rgba(238,164,199,.8);
+  outline-offset:3px;
+}
+@media (max-width:760px) {
+  #playlistView .date-group-header {
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:start;
+    gap:10px;
+  }
+  #playlistView .date-group-start-button {
+    grid-column:1 / -1;
+    width:100%;
+    min-height:46px;
+  }
+}

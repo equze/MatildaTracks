@@ -112,6 +112,20 @@
         "tracks": "166-174"
       }
       ]
+    },
+    {
+      "id": "dr",
+      "name": "Новинки",
+      "category": "col",
+      "type": "date",
+      "pfp": "",
+      "random": 0,
+      "dates": [
+        {
+        "date": "04.12.2026",
+        "tracks": "175-176"
+        }
+      ]
     }
   ]
 }
